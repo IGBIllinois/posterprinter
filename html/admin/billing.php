@@ -70,7 +70,7 @@ require_once 'includes/header.inc.php';
 
 <h3>Billing Reports</h3>
 <hr>
-<form class='d-flex align-items-center' action='<?php echo $_SERVER['PHP_SELF']; ?>' method='post'>
+<form class='d-flex align-items-center' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>' method='post'>
 <div class='mb-3'>
 	<label for='month'>Month:</label>
 	&nbsp;<?php echo $month_html; ?>

@@ -29,7 +29,7 @@ $graph_type = "orders_per_month";
 
 ?>
 <h3>Orders Per Month - <?php echo $year; ?></h3>
-<form class='d-flex align-items-center' action='<?php echo $_SERVER['PHP_SELF']; ?>' method='get'>
+<form class='d-flex align-items-center' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>' method='get'>
 <div class='mb-3'>
         <label for='year'>Year:</label>
         &nbsp; <?php echo $year_html; ?>
@@ -42,14 +42,14 @@ $graph_type = "orders_per_month";
 <p>
 <div class='row'>
         <div class='col-sm-12 col-md-12 col-lg-12 col-xl-12'>
-        <a class='btn btn-sm btn-primary' href='<?php echo $url_navigation['back_url']; ?>'>Previous Year</a>
+        <a class='btn btn-sm btn-primary' href='<?php echo htmlspecialchars($url_navigation['back_url'], ENT_QUOTES); ?>'>Previous Year</a>
 
         <?php
                 if ($next_year > $year) {
                         echo "<div class='float-end'><a class='btn btn-sm btn-primary' onclick='return false;'>Next Year</a></div>";
                 }
                 else {
-                        echo "<div class='float-end'><a class='btn btn-sm btn-primary' href='" . $url_navigation['forward_url'] . "'>Next Year</a></div>";
+                        echo "<div class='float-end'><a class='btn btn-sm btn-primary' href='" . htmlspecialchars($url_navigation['forward_url'], ENT_QUOTES) . "'>Next Year</a></div>";
                 }
         ?>
         </div>

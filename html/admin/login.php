@@ -92,7 +92,7 @@ if (isset($_POST['login'])) {
 <div class='container'>
 
 <div class='col-sm-6 col-md-6 col-lg-6 col-xl-6 offset-md-3 offset-lg-3 offset-xl-3'>
-<form class='form' role='form'  action='<?php echo $_SERVER['PHP_SELF']; ?>' method='post' name='login'>
+<form class='form' role='form'  action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>' method='post' name='login'>
 	<div class='mb-3'>
 		<label for='username' class='col-form-label'>Username</label>
 			<div class='input-group'> 

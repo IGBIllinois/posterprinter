@@ -76,7 +76,7 @@ $graph_form .= "</select>";
 
 
 <h3>Yearly Statistics - <?php echo $year; ?></h3>
-<form class='d-flex align-items-center' action='<?php echo $_SERVER['PHP_SELF']; ?>' method='get'>
+<form class='d-flex align-items-center' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>' method='get'>
 <div class='mb-3'>
         <label for='month'>Month:</label>
         &nbsp;<?php echo $month_html; ?>
@@ -93,14 +93,14 @@ $graph_form .= "</select>";
 <p>
 <div class='row'>
         <div class='col-sm-12 col-md-12 col-lg-12 col-xl-12'>
-        <a class='btn btn-sm btn-primary' href='<?php echo $url_navigation['back_url']; ?>'>Previous Month</a>
+        <a class='btn btn-sm btn-primary' href='<?php echo htmlspecialchars($url_navigation['back_url'], ENT_QUOTES); ?>'>Previous Month</a>
 
         <?php
                 if ($next_month > $current_month) {
                         echo "<div class='float-end'><a class='btn btn-sm btn-primary' onclick='return false;'>Next Month</a></div>";
                 }
                 else {
-                        echo "<div class='float-end'><a class='btn btn-sm btn-primary' href='" . $url_navigation['forward_url'] . "'>Next Month</a></div>";
+                        echo "<div class='float-end'><a class='btn btn-sm btn-primary' href='" . htmlspecialchars($url_navigation['forward_url'], ENT_QUOTES) . "'>Next Month</a></div>";
                 }
         ?>
         </div>
@@ -114,7 +114,7 @@ $graph_form .= "</select>";
     <tr><td>Total Inches Printed:</td><td><?php echo $stats->pretty_totalInches(); ?>"</td></tr>
     <tr><td>Average Poster Cost:</td><td>$<?php echo $stats->averagePosterCost(); ?></td></tr>
     <tr><td colspan='2'>
-	<form class='form' name='selectGraph' id='selectGraph' method='post' action='<?php echo $_SERVER['PHP_SELF'] . "?year=" . $year; ?>'>
+	<form class='form' name='selectGraph' id='selectGraph' method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'] . "?year=" . $year, ENT_QUOTES); ?>'>
 		<div class='col-sm-2 col-md-2'>
 			 <?php echo $graph_form; ?>
 		</div>

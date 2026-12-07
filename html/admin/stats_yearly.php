@@ -61,7 +61,7 @@ $graph_form .= "</select>";
 ?>
 
 <h3>Yearly Statistics</h3>
-<form class='d-flex align-items-center' action='<?php echo $_SERVER['PHP_SELF']; ?>' method='get'>
+<form class='d-flex align-items-center' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>' method='get'>
 <div class='mb-3'>
         <label for='year'>Year:</label>
         &nbsp; <?php echo $year_html; ?>
@@ -71,8 +71,8 @@ $graph_form .= "</select>";
 <p>
 <div class='row'>
         <div class='col-sm-12 col-md-12 col-lg-12 col-xl-12'>
-                <a class='btn btn-sm btn-primary' href='<?php echo $_SERVER['PHP_SELF'] . "?year=" . $previous_year; ?>'>Previous Year</a>
-                <a class='btn btn-sm btn-primary' href='<?php echo $_SERVER['PHP_SELF'] . "?year=" . $next_year; ?>'>Next Year</a>
+                <a class='btn btn-sm btn-primary' href='<?php echo htmlspecialchars($_SERVER['PHP_SELF'] . "?year=" . $previous_year, ENT_QUOTES); ?>'>Previous Year</a>
+                <a class='btn btn-sm btn-primary' href='<?php echo htmlspecialchars($_SERVER['PHP_SELF'] . "?year=" . $next_year, ENT_QUOTES); ?>'>Next Year</a>
         </div>
 </div>
 <p>
@@ -84,7 +84,7 @@ $graph_form .= "</select>";
     <tr><td>Total Inches Printed:</td><td><?php echo $stats->pretty_totalInches(); ?>"</td></tr>
     <tr><td>Average Poster Cost:</td><td>$<?php echo $stats->averagePosterCost(); ?></td></tr>
     <tr><td colspan='2'>
-	<form class='form' name='selectGraph' id='selectGraph' method='post' action='<?php echo $_SERVER['PHP_SELF'] . "?year=" . $year; ?>'>
+	<form class='form' name='selectGraph' id='selectGraph' method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'] . "?year=" . $year, ENT_QUOTES); ?>'>
 		<div class='col-sm-2 col-md-2'>
 			 <?php echo $graph_form; ?>
 		</div>

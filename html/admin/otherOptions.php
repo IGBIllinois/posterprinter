@@ -39,7 +39,7 @@ else
 
 <h3>Other Options</h3>
 <hr>
-<form class='form' method='post' action='<?php echo $_SERVER['PHP_SELF']; ?>'>
+<form class='form' method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>'>
 <h4>Poster Tube</h4>
 <div class='mb-3 row'>
 	<label class='col-form-label' for='posterTubeCost'>Price</label>
