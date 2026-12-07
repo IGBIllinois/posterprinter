@@ -23,6 +23,7 @@ if ($from === 'billing') {
 }
 
 if (isset($_POST['changeStatus'])) {
+	csrf_check($session);
 	
 	//updates the order to the new status
 	$old_status = $order->get_status();
@@ -69,6 +70,7 @@ else {
 
 	$status_dialog_html  = "<dialog id='statusDialog' class='border rounded shadow p-0' style='width: 540px; max-width: 95vw; font-size: 1.25rem;'>";
 	$status_dialog_html .= "<form class='p-4' action='" . htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES) . "?" . htmlspecialchars($self_query, ENT_QUOTES) . "' method='post'>";
+	$status_dialog_html .= csrf_field($session);
 	$status_dialog_html .= "<h5 class='mb-4'>Change status of order #" . (int) $order_id . "</h5>";
 	foreach (order::get_all_statuses() as $possible_status) {
 		$safe   = htmlspecialchars($possible_status, ENT_QUOTES);

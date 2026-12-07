@@ -45,5 +45,7 @@ $db = new \IGBIllinois\db(settings::get_mysql_host(),
 
 $log = new \IGBIllinois\log(settings::get_log_enabled(),settings::get_logfile());
 
+require_once __DIR__ . '/csrf.inc.php';
+
 
 ?>

@@ -31,6 +31,7 @@ $rushOrders    = rush_order::getRushOrders($db);
 $errors = [];
 
 if (isset($_POST['editOrder'])) {
+	csrf_check($session);
 	$cfop = trim($_POST['cfop1'] ?? '') . '-' . trim($_POST['cfop2'] ?? '') . '-'
 	      . trim($_POST['cfop3'] ?? '') . '-' . trim($_POST['cfop4'] ?? '');
 	$activityCode    = strtoupper(trim($_POST['activityCode'] ?? ''));
@@ -114,6 +115,7 @@ require_once 'includes/header.inc.php';
 <?php } ?>
 
 <form method='post' action='editOrder.php?order_id=<?php echo $order_id; ?>' onsubmit="return confirm('Save these changes? The total will be recalculated from current prices.');">
+<?php echo csrf_field($session); ?>
 <table class='table table-bordered table-sm edit-table' style='max-width: 900px;'>
 <thead><tr><th colspan='2'>Edit Order #<?php echo $order_id; ?></th></tr></thead>
 <tbody>

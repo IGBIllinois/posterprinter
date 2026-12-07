@@ -4,6 +4,7 @@ require_once 'includes/session.inc.php';
 
 
 if (isset($_POST['addFinishOption'])) {
+	csrf_check($session);
 
 	$name = trim(rtrim($_POST['name']));
 	$cost = trim(rtrim($_POST['cost']));
@@ -22,6 +23,7 @@ require_once 'includes/header.inc.php';
 ?>
 
 <form action='addFinishOption.php' method='post'>
+<?php echo csrf_field($session); ?>
 <table class='table table-bordered'>
 	<tr><th colspan='2'>Add New Finish Option</th></tr>
 	<tr>

@@ -4,17 +4,20 @@ require_once 'includes/session.inc.php';
 
 
 if (isset($_POST['removeFinishOption'])) {
+	csrf_check($session);
 	$finishoption = new finishoption($db,$_POST['finishOptionId']);	
 	$finishoption->delete();	
 	header("Location: finishOptions.php");
 
 }
 elseif (isset($_POST['makeDefault'])) {
+	csrf_check($session);
 	$finishoption = new finishoption($db,$_POST['finishOptionId']);
 	$finishoption->set_default();
 	header("Location: finishOptions.php");
 }
 elseif (isset($_POST['editFinishOption'])) {
+	csrf_check($session);
 	
 	$finishOptionId = $_POST['finishOptionId'];
 	
@@ -76,6 +79,7 @@ else
 }
 </script>
 <form method='post' action='editFinishOption.php?finishOptioinId=<?php echo (int) $finishOptionId; ?>'>
+<?php echo csrf_field($session); ?>
 <input type='hidden' name='finishOptionId' value='<?php echo (int) $finishOptionId; ?>' />
 <table class='table table-bordered table-sm'>
 	<tr><th colspan='2'>Edit Finish Option</th></tr>

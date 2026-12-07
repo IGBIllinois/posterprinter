@@ -5,11 +5,13 @@ require_once 'includes/session.inc.php';
 
 $message = "";
 if (isset($_POST['updatePosterTube'])) {
+	csrf_check($session);
 	$result = poster_tube::updatePosterTube($db,$_POST['posterTubeCost']);
 	$message = functions::alert($result['MESSAGE'],$result['RESULT']);
 	
 }
 elseif (isset($_POST['updateRushOrder'])) {
+	csrf_check($session);
 	$result = poster_tube::updateRushOrder($db,$_POST['rushOrderCost']);
 	$message = functions::alert($result['MESSAGE'],$result['RESULT']);	
 }
@@ -40,6 +42,7 @@ else
 <h3>Other Options</h3>
 <hr>
 <form class='form' method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>'>
+<?php echo csrf_field($session); ?>
 <h4>Poster Tube</h4>
 <div class='mb-3 row'>
 	<label class='col-form-label' for='posterTubeCost'>Price</label>

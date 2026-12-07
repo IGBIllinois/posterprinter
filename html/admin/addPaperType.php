@@ -3,6 +3,7 @@ require_once 'includes/main.inc.php';
 require_once 'includes/session.inc.php';
 
 if (isset($_POST['addPaperType'])) {
+	csrf_check($session);
 
 	$name = trim(rtrim($_POST['name']));
 	$cost = trim(rtrim($_POST['cost']));
@@ -19,6 +20,7 @@ include 'includes/header.inc.php';
 ?>
 
 <form action='addPaperType.php' method='post'>
+<?php echo csrf_field($session); ?>
 <table class='table table-bordered table-sm'>
 	<tr>
 		<th colspan='2'>Add New Paper Type</th>

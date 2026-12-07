@@ -4,6 +4,7 @@ require_once 'includes/session.inc.php';
 
 
 if (isset($_POST['removePaperType'])) {
+	csrf_check($session);
 	$paperTypeId = $_POST['paperTypeId'];
 	$papertype = new papertype($db,$paperTypeId);
 	$papertype->delete();
@@ -12,12 +13,14 @@ if (isset($_POST['removePaperType'])) {
 
 }
 elseif (isset($_POST['makeDefault'])) {
+	csrf_check($session);
 	$paperTypeId = $_POST['paperTypeId'];
 	$papertype = new papertype($db,$paperTypeId);
 	$papertype->set_default();
 	header("Location: paperTypes.php");
 }
 elseif (isset($_POST['editPaperType'])) {
+	csrf_check($session);
 	$paperTypeId = $_POST['paperTypeId'];
 	$name = trim(rtrim($_POST['name']));
 	$cost = trim(rtrim($_POST['cost']));
@@ -75,6 +78,7 @@ else
 }
 </script>
 <form method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>?paperTypeId=<?php echo (int) $paperTypeId; ?>'>
+<?php echo csrf_field($session); ?>
 <input type='hidden' name='paperTypeId' value='<?php echo (int) $paperTypeId; ?>' />
 <table class='table table-bordered table-sm'>
 	<tr><th colspan='2'>Edit Paper Type</th></tr>

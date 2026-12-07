@@ -24,6 +24,7 @@ if ($session->get_var('webpage') != "") {
 
 //logs in
 if (isset($_POST['login'])) {
+	csrf_check($session);
 	
         $username = trim(rtrim($_POST['username']));
         $password = $_POST['password'];
@@ -93,6 +94,7 @@ if (isset($_POST['login'])) {
 
 <div class='col-sm-6 col-md-6 col-lg-6 col-xl-6 offset-md-3 offset-lg-3 offset-xl-3'>
 <form class='form' role='form'  action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>' method='post' name='login'>
+<?php echo csrf_field($session); ?>
 	<div class='mb-3'>
 		<label for='username' class='col-form-label'>Username</label>
 			<div class='input-group'> 
