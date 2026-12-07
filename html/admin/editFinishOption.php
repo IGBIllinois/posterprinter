@@ -75,8 +75,8 @@ else
 	return false ;
 }
 </script>
-<form method='post' action='editFinishOption.php?finishOptioinId=<?php echo $finishOptionId; ?>'>
-<input type='hidden' name='finishOptionId' value='<?php echo $finishOptionId; ?>' />
+<form method='post' action='editFinishOption.php?finishOptioinId=<?php echo (int) $finishOptionId; ?>'>
+<input type='hidden' name='finishOptionId' value='<?php echo (int) $finishOptionId; ?>' />
 <table class='table table-bordered table-sm'>
 	<tr><th colspan='2'>Edit Finish Option</th></tr>
 	<tr>

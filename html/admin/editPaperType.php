@@ -74,8 +74,8 @@ else
 	return false ;
 }
 </script>
-<form method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>?paperTypeId=<?php echo $paperTypeId; ?>'>
-<input type='hidden' name='paperTypeId' value='<?php echo $paperTypeId; ?>' />
+<form method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>?paperTypeId=<?php echo (int) $paperTypeId; ?>'>
+<input type='hidden' name='paperTypeId' value='<?php echo (int) $paperTypeId; ?>' />
 <table class='table table-bordered table-sm'>
 	<tr><th colspan='2'>Edit Paper Type</th></tr>
 	<tr>
