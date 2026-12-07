@@ -22,7 +22,7 @@ $paperTypes_html = "";
 foreach ($paperTypes as $paperType) {
     $paperTypes_html .= "<tr>";
     $paperTypes_html .= "<td class='right'>$" . $paperType['cost'] . "</td>";
-    $paperTypes_html .= "<td class='right'>" . $paperType['name'] . "</td>";
+    $paperTypes_html .= "<td class='right'>" . htmlspecialchars($paperType['name'], ENT_QUOTES) . "</td>";
     $paperTypes_html .= "<td class='left'>" . $paperType['width'] . "''</td>";
     $paperTypes_html .= "</tr>";
 }
@@ -32,7 +32,7 @@ $finishOptions_html = "";
 foreach ($finishOptions as $finishOption) {
     $finishOptions_html .= "<tr>";
     $finishOptions_html .= "<td class='right'>$" . $finishOption['cost'] . "</td>\n";
-    $finishOptions_html .= "<td class='center'>" . $finishOption['name'] . "</td>\n";
+    $finishOptions_html .= "<td class='center'>" . htmlspecialchars($finishOption['name'], ENT_QUOTES) . "</td>\n";
     $finishOptions_html .= "</tr>";
 }
 

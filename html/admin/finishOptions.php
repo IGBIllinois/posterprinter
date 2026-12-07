@@ -9,8 +9,8 @@ $finishOptions_html = "";
 foreach ($finishOptions as $finishOption) {
 	
 	$finishOptions_html .= "<tr>";
-	$finishOptions_html .= "<td><a href='editFinishOption.php?finishOptionId=" . $finishOption['id'] . "'>";
-	$finishOptions_html .= $finishOption['name'] . "</a></td>";
+	$finishOptions_html .= "<td><a href='editFinishOption.php?finishOptionId=" . (int) $finishOption['id'] . "'>";
+	$finishOptions_html .= htmlspecialchars($finishOption['name'], ENT_QUOTES) . "</a></td>";
 	$finishOptions_html .= "<td>$" . $finishOption['cost'] . "</td>";
 	$finishOptions_html .= "<td>" . $finishOption['maxWidth'] . "\"</td>";
 	$finishOptions_html .= "<td>" . $finishOption['maxLength'] . "\"</td>";

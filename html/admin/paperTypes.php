@@ -9,8 +9,8 @@ $paperTypes_html = "";
 foreach ($paperTypes as $paperType) {
 	
 	$paperTypes_html .= "<tr>";
-	$paperTypes_html .= "<td><a href='editPaperType.php?paperTypeId=" . $paperType['id'] . "'>";
-	$paperTypes_html .= $paperType['name'] . "</a></td>";
+	$paperTypes_html .= "<td><a href='editPaperType.php?paperTypeId=" . (int) $paperType['id'] . "'>";
+	$paperTypes_html .= htmlspecialchars($paperType['name'], ENT_QUOTES) . "</a></td>";
 	$paperTypes_html .= "<td>$" . $paperType['cost'] . "</td>";
 	$paperTypes_html .= "<td>" . $paperType['width'] . "\"</td>";
 	if ($paperType['paperTypes_default'] == 1) {
