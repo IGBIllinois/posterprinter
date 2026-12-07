@@ -1,4 +1,4 @@
-/conf/settings.inc.php
+/conf/settings.inc.php*
 /conf/log_rotate.conf
 /vendor
 /html/vendor

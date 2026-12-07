@@ -16,7 +16,7 @@ require_once 'includes/main.inc.php';
 
 if (isset($_GET['order_id']) && is_numeric($_GET['order_id']) && isset($_GET['key'])) {
     $order = new order($db, $_GET['order_id']);
-    if (!$order->get_key() || ($order->get_key() != $_GET['key'])) {
+    if (!$order->get_key() || !hash_equals((string) $order->get_key(), (string) $_GET['key'])) {
         exit;
     }
 } else {
