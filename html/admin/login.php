@@ -50,6 +50,8 @@ if (isset($_POST['login'])) {
 		}
 		$success = $ldap->authenticate($username,$password,settings::get_ldap_group());
 		if ($success) {
+			// Prevent session fixation: new id once authenticated.
+			session_regenerate_id(true);
 			$log->send_log("User " . $username . " logged in");
                         $session_vars = array('login'=>true,
 	                        'username'=>$username,
@@ -59,8 +61,12 @@ if (isset($_POST['login'])) {
                         $session->set_session($session_vars);
 
 
-                        $location = "http://" . $_SERVER['SERVER_NAME'] . $webpage;
-                        header("Location: " . $location);
+                        // Relative redirect keeps the current scheme (https) and
+                        // avoids an off-site target in the stored return path.
+                        if ($webpage === "" || $webpage[0] !== "/" || substr($webpage, 0, 2) === "//") {
+                                $webpage = dirname($_SERVER['PHP_SELF']) . "/index.php";
+                        }
+                        header("Location: " . $webpage);
 	
 		}
 		else {
