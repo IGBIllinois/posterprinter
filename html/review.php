@@ -167,11 +167,14 @@ $rv_is_rush  = (($o['rushOrderName'] ?? '') === 'Yes');
 $thumbPath    = poster::get_tmp_path() . '/' . basename($o['posterThumbFileTmpName'] ?? '');
 $fullsizePath = poster::get_tmp_path() . '/fullsize_' . pathinfo(basename($o['posterFileTmpName']), PATHINFO_FILENAME) . '.jpg';
 if (!empty($o['posterThumbFileTmpName']) && file_exists($thumbPath)) {
-    $fullUrl = file_exists($fullsizePath)
-        ? 'image.php?image_path=' . urlencode($fullsizePath)
-        : 'image.php?image_path=' . urlencode($thumbPath);
+    // image.php serves the staged preview from the session (never a path).
+    $sid     = urlencode($_GET['session'] ?? '');
+    $thumbUrl = 'image.php?staged=1&size=thumb&session=' . $sid;
+    $fullUrl  = file_exists($fullsizePath)
+        ? 'image.php?staged=1&size=full&session=' . $sid
+        : $thumbUrl;
 	echo "<a href='" . $fullUrl . "' onclick=\"event.preventDefault(); document.getElementById('imageDialog').showModal();\">";
-	echo "<img class='preview-image border rounded' src='" . $fullUrl . "' alt='Poster preview'></a>";
+	echo "<img class='preview-image border rounded' src='" . $thumbUrl . "' alt='Poster preview'></a>";
 	echo "<div class='form-text'>Click to view full size</div>";
 	echo "<dialog id='imageDialog' class='p-0 border-0 bg-transparent' style='max-width: 95vw; max-height: 95vh;'>";
 	echo "<img src='" . $fullUrl . "' alt='Full size poster' style='display:block; max-width: 95vw; max-height: 95vh; object-fit: contain;'>";

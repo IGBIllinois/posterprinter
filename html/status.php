@@ -82,9 +82,11 @@ require_once 'includes/header.inc.php';
 <?php if (file_exists($order->get_thumbnail())) {
     echo "<tr><td colspan='2'>";
     // Click opens the full-size image on this page; click outside or Esc closes.
-    $fullsize_url = "image.php?image_path=" . urlencode($order->get_fullsize());
+    // image.php authorizes by order id + key (never a filesystem path).
+    $img_params  = 'order_id=' . (int) $order->get_order_id() . '&key=' . urlencode((string) $order->get_key());
+    $fullsize_url = "image.php?" . $img_params . "&size=full";
     echo "<a href='" . $fullsize_url . "' onclick=\"event.preventDefault(); document.getElementById('imageDialog').showModal();\">";
-    echo "<img class='img-thumbnail mx-auto d-block' src='image.php?image_path=" . urlencode($order->get_thumbnail()) . "' alt='Poster preview'></a>";
+    echo "<img class='img-thumbnail mx-auto d-block' src='image.php?" . $img_params . "&size=thumb' alt='Poster preview'></a>";
     echo "<div class='form-text text-center'>Click to view full size</div>";
     echo "<dialog id='imageDialog' class='p-0 border-0 bg-transparent' style='max-width: 95vw; max-height: 95vh;'>";
     echo "<img src='" . $fullsize_url . "' alt='Full size poster' style='display:block; max-width: 95vw; max-height: 95vh; object-fit: contain;'>";

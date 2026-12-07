@@ -177,9 +177,9 @@ $customer_comments = trim(preg_replace('/^(PI|Event|Requested pickup): .*$\R?/m'
 	// Clicking opens the full-size image in an in-page viewer (closes on a
 	// click outside the image or Esc). The link still works for middle-click
 	// / open in new tab.
-	$fullsize_url = "image.php?image_path=" . urlencode($order->get_fullsize());
+	$fullsize_url = "image.php?order_id=" . (int) $order->get_order_id() . "&size=full";
 	echo "<a href='" . $fullsize_url . "' onclick=\"event.preventDefault(); document.getElementById('imageDialog').showModal();\">";
-	$panel_src = file_exists($order->get_fullsize()) ? $fullsize_url : 'image.php?image_path=' . urlencode($order->get_thumbnail());
+	$panel_src = file_exists($order->get_fullsize()) ? $fullsize_url : 'image.php?order_id=' . (int) $order->get_order_id() . '&size=thumb';
 	echo "<img class='preview-image border rounded' src='" . $panel_src . "' alt='Poster preview'></a>";
 	echo "<div class='form-text'>Click to view full size</div>";
 	echo "<dialog id='imageDialog' class='p-0 border-0 bg-transparent' style='max-width: 95vw; max-height: 95vh;'>";
