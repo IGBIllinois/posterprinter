@@ -256,6 +256,9 @@ require_once 'includes/header.inc.php';
 	.pickup-opt:hover { border-color: #86b7fe; }
 	.pickup-opt:focus { outline: none; box-shadow: 0 0 0 0.2rem rgba(13,110,253,.25); }
 	.pickup-opt.selected { border-color: #0d6efd; box-shadow: 0 0 0 1px #0d6efd inset; background: #f1f6ff; }
+	/* Only one tier is active; dim the others so the choice is unambiguous. */
+	.pickup-opt:not(.selected) { opacity: 0.5; }
+	.pickup-opt:not(.selected):hover { opacity: 1; }
 	.pickup-head { text-align: center; font-weight: 600; padding: 0.4rem; background: #f1f3f5; border-bottom: 1px solid #e9ecef; }
 	.pickup-opt.selected .pickup-head { background: #0d6efd; color: #fff; border-bottom-color: #0d6efd; }
 	.pickup-body { padding: 0.6rem; text-align: center; min-height: 4.5rem; display: flex; flex-direction: column;
