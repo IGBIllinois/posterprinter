@@ -7,7 +7,8 @@
 //  Actions (POST 'action' field):
 //    upload    - store poster file server-side, return detected dimensions
 //    options   - return valid paper types / finish options for dimensions
-//    rushcheck - server-side rush determination for a pickup date
+//    calendar  - rush/standard ready dates + scheduling window for the grid
+//    pickupinfo - authoritative ready-by for a chosen pickup tier
 //    submit    - validate everything, price the order, stage it in session
 //
 //////////////////////////////////////////////////////
@@ -37,21 +38,21 @@ $session->set_session(['timeout' => time()]); // reset timeout, matching session
 // The lamination rule lives in libs/rules.class.inc.php (shared with the
 // admin Edit Order page). Rush timing rules are below.
 // ---------------------------------------------------------------
-const RUSH_BUSINESS_HOURS           = 24;
+// Printing clock. One print day = 8 hours, 8:00 AM - 4:00 PM. Lunch (12-1)
+// counts as working time. Non-business hours do not count. The clock starts
+// at the next whole business hour after submission (9:15 -> 10:00). Because
+// the start is on the hour and the turnarounds are whole hours, the ready-by
+// always lands on a whole hour between 8:00 AM and 4:00 PM (4:00 is the cap).
+const STANDARD_BUSINESS_HOURS       = 24;     // standard turnaround = 3 print days
+const RUSH_BUSINESS_HOURS           = 8;      // rush turnaround     = 1 print day
 const BUSINESS_START_HOUR           = 8;      // 8:00 am
-const BUSINESS_END_HOUR             = 16;     // ...
-const BUSINESS_END_MINUTE           = 30;     // 4:30 pm
+const BUSINESS_END_HOUR             = 16;     // 4:00 pm - print day ends; ready-by cap
+const BUSINESS_END_MINUTE           = 0;
 const HOLIDAYS                      = [
-    // 'YYYY-MM-DD'
+    // 'YYYY-MM-DD' - university no-service days, to be supplied
 ];
 const SAME_DAY_CONTACT              = 'help@igb.illinois.edu';
-const CALENDAR_DAYS_AHEAD           = 120;    // how far ahead pickup dates can be chosen
-// Pickup slots. Rush is judged per slot: a slot is rush if its start time
-// is at or before the 24-business-hour deadline. Judgment call (Oct 2026),
-// may change: morning = from 8:00 AM, afternoon = from 1:00 PM (after the
-// 12-1 lunch closure). The lunch hour still counts as a business hour when
-// measuring the 24 hours; only the afternoon pickup start moves to 1:00.
-const PICKUP_SLOTS                  = ['morning' => '08:00', 'afternoon' => '13:00'];
+const CALENDAR_DAYS_AHEAD           = 120;    // how far ahead a scheduled pickup can be chosen
 const DIMENSION_DETECTABLE_EXTS     = ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'pptx'];
 
 // ---------------------------------------------------------------
@@ -196,43 +197,93 @@ function add_business_hours(\DateTimeImmutable $start, float $hours): \DateTimeI
     return $d;
 }
 
-function rush_deadline(): \DateTimeImmutable
+// Round a time up to the next whole hour (a time already on the hour is left
+// as-is). This makes the clock start at the next business hour after submission.
+function ceil_to_next_hour(\DateTimeImmutable $d): \DateTimeImmutable
 {
-    return add_business_hours(new \DateTimeImmutable('now'), RUSH_BUSINESS_HOURS);
+    if ($d->format('i:s') === '00:00') {
+        return $d;
+    }
+    return $d->setTime((int) $d->format('G') + 1, 0, 0);
 }
 
-// Rush if the slot starts at or before the deadline (24 business hours from now).
-function pickup_is_rush(string $pickupDate, string $slot, ?\DateTimeImmutable $deadline = null): bool
+// Ready-by datetime for a turnaround of $hours business hours, measured from
+// the next whole business hour after now. Lands on a whole hour in 8AM-4PM.
+function ready_after_hours(float $hours): \DateTimeImmutable
 {
-    $deadline = $deadline ?? rush_deadline();
-    $pickup   = new \DateTimeImmutable($pickupDate . ' ' . PICKUP_SLOTS[$slot]);
-    return $pickup <= $deadline;
+    return add_business_hours(ceil_to_next_hour(new \DateTimeImmutable('now')), $hours);
 }
 
-function valid_slot(string $slot): bool
+function rush_ready(): \DateTimeImmutable
 {
-    return isset(PICKUP_SLOTS[$slot]);
+    return ready_after_hours(RUSH_BUSINESS_HOURS);
 }
 
-function pickup_date_error(string $pickupDate): ?string
+function standard_ready(): \DateTimeImmutable
+{
+    return ready_after_hours(STANDARD_BUSINESS_HOURS);
+}
+
+// Human-readable ready-by, e.g. "9:00 AM on Mon, Dec 15".
+function ready_text(\DateTimeImmutable $d): string
+{
+    return $d->format('g:i A') . ' on ' . $d->format('D, M j');
+}
+
+function valid_tier(string $tier): bool
+{
+    return in_array($tier, ['rush', 'standard', 'scheduled'], true);
+}
+
+// The earliest day a scheduled pickup can be chosen: the day after the
+// standard-ready day (rolled forward to the next business day).
+function scheduled_min_date(): \DateTimeImmutable
+{
+    $d = standard_ready()->modify('+1 day')->setTime(0, 0);
+    while (!is_business_day($d)) {
+        $d = $d->modify('+1 day');
+    }
+    return $d;
+}
+
+// Validates a scheduled pickup date: a business day no earlier than the
+// scheduled minimum and within the booking window. Returns null if valid.
+function scheduled_date_error(string $pickupDate): ?string
 {
     $d = \DateTimeImmutable::createFromFormat('Y-m-d', $pickupDate);
     if (!$d || $d->format('Y-m-d') !== $pickupDate) {
         return 'Please select a valid pickup date.';
     }
-    $d     = $d->setTime(0, 0);
-    $today = new \DateTimeImmutable('today');
-    if ($d < $today) {
-        return 'Pickup date cannot be in the past.';
+    $d        = $d->setTime(0, 0);
+    $lastDate = (new \DateTimeImmutable('today'))->modify('+' . CALENDAR_DAYS_AHEAD . ' days')->setTime(0, 0);
+    if ($d < scheduled_min_date()) {
+        return 'A scheduled pickup must be later than the standard pickup date. '
+             . 'Choose Rush or Standard for an earlier pickup.';
     }
-    if ($d == $today) {
-        return 'Same-day pickup cannot be ordered online. Please choose the next business day or later - '
-             . 'or email ' . SAME_DAY_CONTACT . ' and we will try to accommodate a same-day request.';
+    if ($d > $lastDate) {
+        return 'That date is too far out. Please choose a date within the next ' . CALENDAR_DAYS_AHEAD . ' days.';
     }
     if (!is_business_day($d)) {
         return 'Please select a business day (Monday-Friday, excluding holidays).';
     }
     return null;
+}
+
+// Resolves a chosen tier to the authoritative pickup date and ready-by time.
+// For scheduled, $scheduledDate must already have passed scheduled_date_error.
+// Returns ['date' => 'Y-m-d', 'ready' => DateTimeImmutable, 'rush' => bool].
+function resolve_pickup(string $tier, string $scheduledDate = ''): array
+{
+    if ($tier === 'rush') {
+        $r = rush_ready();
+        return ['date' => $r->format('Y-m-d'), 'ready' => $r, 'rush' => true];
+    }
+    if ($tier === 'scheduled') {
+        $r = (new \DateTimeImmutable($scheduledDate))->setTime(BUSINESS_START_HOUR, 0);
+        return ['date' => $r->format('Y-m-d'), 'ready' => $r, 'rush' => false];
+    }
+    $r = standard_ready();
+    return ['date' => $r->format('Y-m-d'), 'ready' => $r, 'rush' => false];
 }
 
 // ---------------------------------------------------------------
@@ -250,12 +301,14 @@ function text_length(string $s): int
     return function_exists('mb_strlen') ? mb_strlen($s) : strlen($s);
 }
 
-function build_order_comments(string $pi, string $event, string $pickupDate, string $userComments): string
+function build_order_comments(string $pi, string $event, string $pickupDate, string $pickupType, string $readyBy, string $userComments): string
 {
     $lines = [];
     if ($pi !== '')         { $lines[] = 'PI: ' . $pi; }
     if ($event !== '')      { $lines[] = 'Event: ' . $event; }
     if ($pickupDate !== '') { $lines[] = 'Requested pickup: ' . $pickupDate; }
+    if ($pickupType !== '') { $lines[] = 'Pickup type: ' . $pickupType; }
+    if ($readyBy !== '')    { $lines[] = 'Ready by: ' . $readyBy; }
     $userComments = trim($userComments);
     if ($userComments !== '') {
         $lines[] = '';
@@ -381,55 +434,47 @@ case 'options':
 // ----------------------------------------------------------
 case 'calendar':
 // ----------------------------------------------------------
-    // Every date a customer may pick (business days from tomorrow on,
-    // excluding holidays) and, per slot, whether it is rush. Uses exactly
-    // the same functions as rushcheck/submit, so the calendar can never
-    // disagree with what is charged. earliestStandard is the first slot
-    // that is NOT rush - what the "Standard" button picks.
-    $deadline = rush_deadline();          // one deadline for the whole list
-    $days = [];
-    $earliestStandard = null;
-    $d = new \DateTimeImmutable('tomorrow');
-    for ($i = 0; $i < CALENDAR_DAYS_AHEAD; $i++, $d = $d->modify('+1 day')) {
-        $iso = $d->format('Y-m-d');
-        if (pickup_date_error($iso) !== null) {
-            continue;   // weekend, holiday, or otherwise not selectable
-        }
-        foreach (array_keys(PICKUP_SLOTS) as $slot) {
-            $rush = pickup_is_rush($iso, $slot, $deadline);
-            $days[$iso][$slot] = $rush;
-            if (!$rush && $earliestStandard === null) {
-                $earliestStandard = ['date' => $iso, 'slot' => $slot];
-            }
-        }
-    }
+    // Everything the pickup grid needs. The same functions run at submit, so
+    // the grid can never disagree with what is computed and charged. Rush and
+    // Standard are fixed computed dates; Scheduled is any business day from
+    // scheduledMin (the day after the standard day) through lastDate.
+    $rush = rush_ready();
+    $std  = standard_ready();
     respond([
-        'success'          => true,
-        'days'             => $days,              // 'YYYY-MM-DD' => ['morning' => rush?, 'afternoon' => rush?]
-        'earliestStandard' => $earliestStandard,  // ['date' => ..., 'slot' => ...] or null
-        'lastDate'         => $d->modify('-1 day')->format('Y-m-d'),
+        'success'      => true,
+        'rush'         => ['date' => $rush->format('Y-m-d'), 'text' => ready_text($rush)],
+        'standard'     => ['date' => $std->format('Y-m-d'),  'text' => ready_text($std)],
+        'scheduledMin' => scheduled_min_date()->format('Y-m-d'),
+        'lastDate'     => (new \DateTimeImmutable('today'))->modify('+' . CALENDAR_DAYS_AHEAD . ' days')->format('Y-m-d'),
+        'holidays'     => array_values(HOLIDAYS),
+        'rushCost'     => rush_order::getRushOrderCost($db),
     ]);
 
 // ----------------------------------------------------------
-case 'rushcheck':
+case 'pickupinfo':
 // ----------------------------------------------------------
-    // Returns rush status for both slots of the date, and for the chosen
-    // slot if one was sent.
-    $pickup = $_POST['pickupDate'] ?? '';
-    $slot   = $_POST['pickupSlot'] ?? '';
-    if (($pd_error = pickup_date_error($pickup)) !== null) {
-        respond(['success' => false, 'message' => functions::alert($pd_error, 0)]);
+    // Authoritative ready-by for a chosen tier. Used when a scheduled date is
+    // picked (to validate it and show the ready-by), and as a re-check for
+    // rush/standard. Rush is the only tier that carries a fee.
+    $tier = $_POST['pickupTier'] ?? '';
+    if (!valid_tier($tier)) {
+        respond(['success' => false, 'message' => functions::alert('Please choose Rush, Standard, or a scheduled date.', 0)]);
     }
-    $deadline = rush_deadline();
-    $slots = [];
-    foreach (array_keys(PICKUP_SLOTS) as $s_name) {
-        $slots[$s_name] = pickup_is_rush($pickup, $s_name, $deadline);
+    if ($tier === 'scheduled') {
+        $sd = $_POST['pickupDate'] ?? '';
+        if (($pd_error = scheduled_date_error($sd)) !== null) {
+            respond(['success' => false, 'message' => functions::alert($pd_error, 0)]);
+        }
+        $p = resolve_pickup('scheduled', $sd);
+    } else {
+        $p = resolve_pickup($tier);
     }
     respond([
-        'success' => true,
-        'slots'   => $slots,
-        'rush'    => valid_slot($slot) ? $slots[$slot] : null,
-        'cost'    => rush_order::getRushOrderCost($db),
+        'success'   => true,
+        'date'      => $p['date'],
+        'readyText' => ready_text($p['ready']),
+        'rush'      => $p['rush'],
+        'rushCost'  => rush_order::getRushOrderCost($db),
     ]);
 
 // ----------------------------------------------------------
@@ -513,13 +558,14 @@ case 'submit':
         $errors[] = 'Please confirm the poster dimensions are correct';
     }
 
-    $pickup     = $_POST['pickupDate'] ?? '';
-    $pickupSlot = $_POST['pickupSlot'] ?? '';
-    if (($pd_error = pickup_date_error($pickup)) !== null) {
+    // Pickup: the client sends a tier (rush/standard/scheduled). Rush and
+    // standard dates are computed server-side; scheduled carries a chosen date.
+    $pickupTier    = $_POST['pickupTier'] ?? '';
+    $scheduledDate = $_POST['pickupDate'] ?? '';   // only used when tier is scheduled
+    if (!valid_tier($pickupTier)) {
+        $errors[] = 'Please choose Rush, Standard, or a scheduled pickup date';
+    } elseif ($pickupTier === 'scheduled' && ($pd_error = scheduled_date_error($scheduledDate)) !== null) {
         $errors[] = $pd_error;
-    }
-    if (!valid_slot($pickupSlot)) {
-        $errors[] = 'Please choose a morning or afternoon pickup';
     }
 
     // Optional record-keeping fields. Text only; nothing depends on them.
@@ -559,7 +605,13 @@ case 'submit':
     // ---- Everything below is server-computed. Client input stops mattering here. ----
 
     $tube = (($_POST['posterTube'] ?? '0') === '1') ? 1 : 0;
-    $rush = pickup_is_rush($pickup, $pickupSlot) ? 1 : 0;
+
+    // Authoritative pickup, server-computed (client values no longer matter).
+    $pickupInfo  = resolve_pickup($pickupTier, $scheduledDate);
+    $rush        = $pickupInfo['rush'] ? 1 : 0;
+    $pickupDate  = $pickupInfo['date'];
+    $pickupReady = ready_text($pickupInfo['ready']);
+    $pickupLabel = ucfirst($pickupTier);
 
     $papertype    = new papertype($db, $paperTypesId);
     $finishoption = new finishoption($db, $finishOptionsId);
@@ -606,15 +658,16 @@ case 'submit':
         'additional_emails'      => $_POST['additional_emails'] ?? '',
         'name'                   => $_POST['name'],
         // 'comments' is what create_order() writes to orders_comments.
-        'comments'               => build_order_comments($pi, $event, $pickup . ' ' . $pickupSlot, $_POST['comments'] ?? ''),
+        'comments'               => build_order_comments($pi, $event, $pickupDate, $pickupLabel, $pickupReady, $_POST['comments'] ?? ''),
         // Kept separately for review.php and the Previous Page prefill:
         'userComments'           => $_POST['comments'] ?? '',
         'pi'                     => $pi,
         'event'                  => $event,
         'posterTube'             => $tube,
         'rushOrder'              => $rush,
-        'pickupDate'             => $pickup,
-        'pickupSlot'             => $pickupSlot,
+        'pickupDate'             => $pickupDate,
+        'pickupTier'             => $pickupTier,
+        'pickupReady'            => $pickupReady,
         'posterFileName'         => $up['origName'],
         'posterFileTmpName'      => $up['tmpName'],
         'posterFileSize'         => $up['size'],
