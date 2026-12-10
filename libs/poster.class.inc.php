@@ -6,8 +6,14 @@ class poster {
 
 	const THUMB_WIDTH = '600';
 	const THUMB_HEIGHT = '600';
-	const FULLSIZE_WIDTH = '1000';
-	const FULLSIZE_HEIGHT = '1000';
+	const FULLSIZE_WIDTH = '1600';
+	const FULLSIZE_HEIGHT = '1600';
+	// DPI used to rasterize a PDF before downscaling to the box above. The
+	// thumbnail needs little; the full-size preview uses more for sharpness.
+	// Lower FULLSIZE_DENSITY if large posters fail to generate a preview
+	// (out of memory): the full raster is roughly (inches x density)^2 pixels.
+	const THUMB_DENSITY = 72;
+	const FULLSIZE_DENSITY = 150;
 	const TEMP_DIR = "tmp";
 
 	public static function move_tmp_file($filename,$tmp_name) {
@@ -127,8 +133,8 @@ class poster {
 	public static function create_image_imagemagick($filename) {
 		$thumb_path = self::get_thumb_path($filename);
 		$fullsize_path = self::get_fullsize_path($filename);
-		if (self::create_imagemagick($filename,$thumb_path,self::THUMB_WIDTH,self::THUMB_HEIGHT) &&
-			self::create_imagemagick($filename,$fullsize_path,self::FULLSIZE_WIDTH,self::FULLSIZE_HEIGHT)) {
+		if (self::create_imagemagick($filename,$thumb_path,self::THUMB_WIDTH,self::THUMB_HEIGHT,self::THUMB_DENSITY) &&
+			self::create_imagemagick($filename,$fullsize_path,self::FULLSIZE_WIDTH,self::FULLSIZE_HEIGHT,self::FULLSIZE_DENSITY)) {
 
 			if (!file_exists($thumb_path)) {
 				$thumb_path = "";
@@ -140,13 +146,21 @@ class poster {
 		}
 		return array('RESULT'=>false,'FULL'=>"",'THUMB'=>'');
 	}
-	public static function create_imagemagick($input,$output,$width,$height) {
+	// $density is the DPI at which a vector source (PDF) is rasterized. It must
+	// be set BEFORE readImage to take effect; it is harmless for raster inputs
+	// (JPEG/PNG/TIFF), whose pixels are fixed. A higher density yields a sharper
+	// preview at the cost of memory and time per upload. To revert the high-res
+	// previews: set FULLSIZE_WIDTH/HEIGHT back to 1000 and drop the $density
+	// argument (ImageMagick's 72 DPI default returns the old behavior).
+	public static function create_imagemagick($input,$output,$width,$height,$density = 150) {
 
 		if (file_exists($output)) {
 			unlink($output);
 		}
 		try {
-			$image = new Imagick($input);
+			$image = new Imagick();
+			$image->setResolution($density,$density);
+			$image->readImage($input);
 			$image->scaleImage($width,$height,true);
 			$image->setImageFormat('jpeg');
 			$image->writeImage($output);
@@ -176,8 +190,8 @@ class poster {
 				$output_array = array();
 				$exec($exec,$output_array,$exit_status);
 				if (($exit_status == 0) && file_exists($tmp_path)) {
-					self::create_imagemagick($tmp_path,$thumb_path,self::THUMB_WIDTH,self::THUMB_HEIGHT);
-					self::create_imagemagick($tmp_path,$fullsize_path,self::FULLSIZE_WIDTH,self::FULLSIZE_HEIGHT);
+					self::create_imagemagick($tmp_path,$thumb_path,self::THUMB_WIDTH,self::THUMB_HEIGHT,self::THUMB_DENSITY);
+					self::create_imagemagick($tmp_path,$fullsize_path,self::FULLSIZE_WIDTH,self::FULLSIZE_HEIGHT,self::FULLSIZE_DENSITY);
 					unlink($tmp_path);
 					if (!file_exists($thumb_path)) {
 						$thumb_path = "";
