@@ -45,7 +45,7 @@ if ($staged && $upload && !empty($upload['width'])) {
         'finishOptionsId'   => $staged['finishOptionsId'],
         'posterTube'        => $staged['posterTube'],
         'pickupDate'        => $staged['pickupDate'],
-        'pickupSlot'        => $staged['pickupSlot'] ?? '',
+        'pickupTier'        => $staged['pickupTier'] ?? 'standard',
         'name'              => $staged['name'],
         'email'             => $staged['email'],
         'additional_emails' => $staged['additional_emails'],
@@ -135,11 +135,10 @@ require_once 'includes/header.inc.php';
 	<table class='table table-bordered table-sm'>
 		<thead class='thead-dark'>
 		<tr><th colspan='3'>Other Options</th></tr>
-		<tr><td colspan='3'><em>Please select your pick up date and a morning or afternoon pickup. Standard orders are ready in about 3 business days;
-		<strong>Standard</strong> picks the earliest standard pickup. Earlier pickups (shown in red) are rush orders
-		and a rush fee applies (rush = pickup within 24 business hours, Mon 8am - Fri 4:30pm, excluding weekends and holidays).
-		Same-day pickup cannot be ordered online &mdash; for same-day requests email
-		<a href='mailto:help@igb.illinois.edu'>help@igb.illinois.edu</a> and we will try to accommodate.</em></td></tr>
+		<tr><td colspan='3'><em>Choose a pickup option. <strong>Standard</strong> is ready in about three business days.
+		<strong>Rush</strong> is ready in one business day and a rush fee applies. <strong>Scheduled</strong> lets you pick a
+		later day. Pickup hours are Mon&ndash;Fri, 8am&ndash;4:30pm, excluding weekends and holidays.
+		For a same-day request email <a href='mailto:help@igb.illinois.edu'>help@igb.illinois.edu</a> and we will try to accommodate.</em></td></tr>
 		</thead>
 		<tbody>
 		<tr>
@@ -149,22 +148,36 @@ require_once 'includes/header.inc.php';
 				style='margin: 0; vertical-align: middle; width: 1.1rem; height: 1.1rem; cursor: pointer;'></td>
 		</tr>
 		<tr>
-			<td class='text-end align-middle'>Pick Up Date</td>
-			<td class='align-middle'>
-				<div class='d-flex align-items-center flex-wrap' style='gap: 0.5rem 1rem;'>
-				<input type='text' class='form-control form-control-sm' id='pickupDate' name='pickupDate'
-					readonly placeholder='Choose a date' style='width: 8.5rem; background-color: #fff; cursor: pointer;'>
-				<div class='d-flex align-items-center' style='gap: 0.5rem;'>
-				<span id='slotPrompt' class='small text-muted'>Choose time:</span>
-				<div class='btn-group btn-group-sm' role='group' aria-label='Pickup time'>
-					<button type='button' class='btn btn-outline-secondary slot-btn' data-slot='morning' disabled>Morning</button>
-					<button type='button' class='btn btn-outline-secondary slot-btn' data-slot='afternoon' disabled>Afternoon</button>
+			<td colspan='3' class='align-middle'>
+				<div class='pickup-grid'>
+					<div class='pickup-opt' data-tier='rush' tabindex='0' role='button' aria-pressed='false'>
+						<div class='pickup-head'>Rush</div>
+						<div class='pickup-body'>
+							<div class='pickup-ready' id='rushReady'>&mdash;</div>
+							<div class='pickup-sub pickup-fee'>Rush fee applies</div>
+						</div>
+					</div>
+					<div class='pickup-opt' data-tier='standard' tabindex='0' role='button' aria-pressed='false'>
+						<div class='pickup-head'>Standard</div>
+						<div class='pickup-body'>
+							<div class='pickup-ready' id='standardReady'>&mdash;</div>
+							<div class='pickup-sub'>No rush fee</div>
+						</div>
+					</div>
+					<div class='pickup-opt' data-tier='scheduled' tabindex='0' role='button' aria-pressed='false'>
+						<div class='pickup-head'>Scheduled</div>
+						<div class='pickup-body'>
+							<div class='pickup-date-box'>
+								<input type='text' class='form-control form-control-sm' id='pickupDate' name='pickupDate'
+									readonly placeholder='Pick a day' autocomplete='off'>
+								<span class='pickup-cal-icon' aria-hidden='true'>&#128197;</span>
+							</div>
+							<div class='pickup-ready' id='scheduledReady'></div>
+						</div>
+					</div>
 				</div>
-				</div>
-				</div>
+				<input type='hidden' name='pickupTier' id='pickupTier' value='standard'>
 			</td>
-			<td class='text-center align-middle'><button type='button' class='btn btn-outline-primary btn-sm' id='standardDate'
-				title='Pick the earliest date that is not a rush order'>Standard</button></td>
 		</tr>
 		<tr id='rushOrderRow' style='display:none; background-color:#f8d7da;'>
 			<td class='text-end'>Rush Order Fee</td>
@@ -236,15 +249,25 @@ require_once 'includes/header.inc.php';
 <p class='text-center text-muted mt-3'>Have questions? Reach out to <a href='mailto:help@igb.illinois.edu'>help@igb.illinois.edu</a></p>
 <div id='message'></div>
 <style>
-	/* Pickup calendar: rush days shaded red, plus a note under the calendar. */
-	.ui-datepicker td.rush-day a { background: #f8d7da !important; border-color: #f1aeb5 !important; color: #58151c !important; }
-	.ui-datepicker td.rush-day a.ui-state-active { background: #dc3545 !important; color: #fff !important; }
-	.ui-datepicker td.rush-am a { background: linear-gradient(to right, #f8d7da 50%, #f6f6f6 50%) !important; }
-	.slot-btn.slot-rush { background: #f8d7da; border-color: #f1aeb5; color: #58151c; }
-	.slot-btn.slot-rush.active { background: #dc3545; border-color: #dc3545; color: #fff; }
-	.ui-datepicker .rush-note { font-size: 0.8rem; padding: 0.35rem 0.25rem 0.15rem; color: #495057; }
-	.ui-datepicker .rush-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; background: #f8d7da;
-		border: 1px solid #f1aeb5; margin-right: 0.35rem; vertical-align: -1px; }
+	/* Pickup grid: three selectable columns (Rush / Standard / Scheduled). */
+	.pickup-grid { display: flex; gap: 0.75rem; }
+	.pickup-opt { flex: 1 1 0; border: 1px solid #ced4da; border-radius: 0.5rem; overflow: hidden;
+		cursor: pointer; background: #fff; transition: border-color .12s, box-shadow .12s; }
+	.pickup-opt:hover { border-color: #86b7fe; }
+	.pickup-opt:focus { outline: none; box-shadow: 0 0 0 0.2rem rgba(13,110,253,.25); }
+	.pickup-opt.selected { border-color: #0d6efd; box-shadow: 0 0 0 1px #0d6efd inset; background: #f1f6ff; }
+	.pickup-head { text-align: center; font-weight: 600; padding: 0.4rem; background: #f1f3f5; border-bottom: 1px solid #e9ecef; }
+	.pickup-opt.selected .pickup-head { background: #0d6efd; color: #fff; border-bottom-color: #0d6efd; }
+	.pickup-body { padding: 0.6rem; text-align: center; min-height: 4.5rem; display: flex; flex-direction: column;
+		align-items: center; justify-content: center; gap: 0.3rem; }
+	.pickup-ready { font-size: 0.9rem; }
+	.pickup-sub { font-size: 0.78rem; color: #6c757d; }
+	.pickup-sub.pickup-fee { color: #b02a37; }
+	/* Calendar box with a right-aligned icon inside. */
+	.pickup-date-box { position: relative; width: 9.5rem; }
+	.pickup-date-box input { padding-right: 1.9rem; background: #fff; cursor: pointer; text-align: center; }
+	.pickup-cal-icon { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
+	@media (max-width: 575px) { .pickup-grid { flex-direction: column; } }
 </style>
 <?php require_once 'includes/footer.inc.php'; ?>
 
@@ -465,106 +488,91 @@ require_once 'includes/header.inc.php';
 		}
 	}
 
-	// ---- pickup date + slot / rush (server decides) ---------------------
-	// The server sends every selectable date with a rush flag per slot
-	// (api.php action=calendar). The calendar only allows those dates
-	// (weekends, holidays, today and past days are not clickable): a day is
-	// red when both slots are rush, half red when only the morning is.
-	// After a date is picked, Morning/Afternoon become available, each
-	// shaded red if it is rush. Nothing is pre-selected; Standard picks the
-	// earliest non-rush slot. The server re-checks rush on every pick and
-	// again at submit, so a page left open overnight cannot get a stale price.
-	var calendarDays = {};          // 'YYYY-MM-DD' => {morning: rush?, afternoon: rush?}
-	var earliestStandard = null;    // {date, slot}
-	var pickupSlot = '';
+	// ---- pickup: Rush / Standard / Scheduled (server computes the dates) --
+	// api.php action=calendar returns the computed Rush and Standard ready
+	// times, the earliest schedulable day, the booking window, and holidays.
+	// Standard is pre-selected. Scheduled opens a datepicker limited to
+	// business days after the Standard day. Rush is the only tier with a fee.
+	// The server recomputes and revalidates at submit, so a page left open
+	// cannot submit a stale date or price.
+	var holidaySet = {};            // 'YYYY-MM-DD' => true
+	var pickupTier = 'standard';
+
+	// 'YYYY-MM-DD' -> 'Mon, Dec 15'
+	function prettyDate(iso) {
+		var p = iso.split('-');
+		var d = new Date(+p[0], +p[1] - 1, +p[2]);
+		return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+	}
+
+	function isBusinessDay(date) {
+		var dow = date.getDay();                            // 0 Sun .. 6 Sat
+		if (dow === 0 || dow === 6) return false;
+		return !holidaySet[$.datepicker.formatDate('yy-mm-dd', date)];
+	}
+
+	// Highlights the chosen column and shows the rush fee row only for rush.
+	function selectTier(tier) {
+		pickupTier = tier;
+		$id('pickupTier').value = tier;
+		document.querySelectorAll('.pickup-opt').forEach(function (el) {
+			var on = el.dataset.tier === tier;
+			el.classList.toggle('selected', on);
+			el.setAttribute('aria-pressed', on ? 'true' : 'false');
+		});
+		$id('rushOrderRow').style.display = (tier === 'rush') ? 'table-row' : 'none';
+	}
 
 	async function loadCalendar() {
 		var r = await api('calendar', new FormData());
 		if (!r.success) throw new Error('Could not load pickup dates.');
-		calendarDays = r.days;
-		earliestStandard = r.earliestStandard;
-		$('#pickupDate').datepicker('option', 'maxDate', r.lastDate);
+		holidaySet = {};
+		(r.holidays || []).forEach(function (h) { holidaySet[h] = true; });
+		$id('rushReady').textContent = r.rush.text;
+		$id('standardReady').textContent = r.standard.text;
+		$('#pickupDate').datepicker('option', 'minDate', $.datepicker.parseDate('yy-mm-dd', r.scheduledMin));
+		$('#pickupDate').datepicker('option', 'maxDate', $.datepicker.parseDate('yy-mm-dd', r.lastDate));
 		return r;
-	}
-
-	function addRushNote() {
-		var dp = $('#ui-datepicker-div');
-		if (!dp.find('.rush-note').length) {
-			dp.append("<div class='rush-note'><span class='rush-swatch'></span>Red = rush order (fee applies). Half red = morning is rush, afternoon is not.</div>");
-		}
 	}
 
 	$('#pickupDate').datepicker({
 		dateFormat: 'yy-mm-dd',
-		minDate: 1,                         // tomorrow; same-day is not offered online
 		beforeShowDay: function (date) {
-			var iso = $.datepicker.formatDate('yy-mm-dd', date);
-			var day = calendarDays[iso];
-			if (!day) return [false, '', ''];
-			if (day.morning && day.afternoon) return [true, 'rush-day', 'Rush order'];
-			if (day.morning) return [true, 'rush-am', 'Morning is rush; afternoon is standard'];
-			return [true, '', 'Standard'];
+			return isBusinessDay(date) ? [true, '', ''] : [false, '', 'Closed'];
 		},
-		beforeShow: function () { setTimeout(addRushNote, 0); },
-		onChangeMonthYear: function () { setTimeout(addRushNote, 0); },
-		onSelect: function () { pickupSlot = ''; refreshPickup(); }
-	});
-
-	// Shows rush shading on the two slot buttons and the rush fee row.
-	function paintSlots(slots) {
-		document.querySelectorAll('.slot-btn').forEach(function (b) {
-			var name = b.dataset.slot;
-			b.disabled = !slots;
-			b.classList.toggle('slot-rush', !!(slots && slots[name]));
-			b.classList.toggle('active', name === pickupSlot);
-		});
-		// Draw attention to "Choose time:" only while it still needs an answer.
-		var needsSlot = !!slots && !pickupSlot;
-		$id('slotPrompt').classList.toggle('fw-bold', needsSlot);
-		$id('slotPrompt').classList.toggle('text-muted', !needsSlot);
-	}
-
-	// Asks the server about the chosen date (and slot, if any).
-	async function refreshPickup() {
-		var date = $id('pickupDate').value;
-		$id('rushOrderRow').style.display = 'none';
-		if (!date) { paintSlots(null); return; }
-		try {
-			var fd = new FormData();
-			fd.append('pickupDate', date);
-			fd.append('pickupSlot', pickupSlot);
-			var r = await api('rushcheck', fd);
-			if (!r.success) {
-				$id('pickupDate').value = '';
-				pickupSlot = '';
-				paintSlots(null);
-				showMessage(r.message);
-				return;
-			}
+		onSelect: function (iso) {
+			selectTier('scheduled');
+			$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(iso);
 			showMessage('');
-			paintSlots(r.slots);
-			$id('rushOrderRow').style.display = (r.rush === true) ? 'table-row' : 'none';
-		} catch (err) { showMessage(alertBox(err.message)); }
-	}
-
-	document.querySelectorAll('.slot-btn').forEach(function (b) {
-		b.addEventListener('click', function () { pickupSlot = b.dataset.slot; refreshPickup(); });
+		}
 	});
 
-	$id('standardDate').addEventListener('click', async function () {
-		try {
-			await loadCalendar();               // fresh: the earliest standard slot moves as time passes
-			if (earliestStandard) {
-				$id('pickupDate').value = earliestStandard.date;
-				pickupSlot = earliestStandard.slot;
-				refreshPickup();
+	// Clicking a column selects it; Scheduled opens the calendar.
+	document.querySelectorAll('.pickup-opt').forEach(function (el) {
+		function choose() {
+			if (el.dataset.tier === 'scheduled') {
+				selectTier('scheduled');
+				$('#pickupDate').focus();                   // opens the datepicker
+			} else {
+				selectTier(el.dataset.tier);
 			}
-			else { showMessage(alertBox('No standard pickup is available online right now. Please email help@igb.illinois.edu.')); }
-		} catch (err) { showMessage(alertBox(err.message)); }
+		}
+		el.addEventListener('click', choose);
+		el.addEventListener('keydown', function (e) {
+			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); }
+		});
 	});
 
-	// Load selectable dates. No date is pre-selected: the choice is deliberate.
-	loadCalendar().catch(function (err) { showMessage(alertBox(err.message)); });
+	// Load the computed dates, then restore the prefilled tier (Previous Page)
+	// or default to Standard.
+	loadCalendar().then(function () {
+		if (PREFILL && PREFILL.pickupTier === 'scheduled' && PREFILL.pickupDate) {
+			$id('pickupDate').value = PREFILL.pickupDate;
+			$('#pickupDate').datepicker('setDate', PREFILL.pickupDate);
+			$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(PREFILL.pickupDate);
+		}
+		selectTier((PREFILL && PREFILL.pickupTier) ? PREFILL.pickupTier : 'standard');
+	}).catch(function (err) { showMessage(alertBox(err.message)); });
 
 	// ---- CFOP auto-advance ----------------------------------------------
 	[['cfop1', 'cfop2'], ['cfop2', 'cfop3'], ['cfop3', 'cfop4']].forEach(function (pair) {
@@ -581,8 +589,7 @@ require_once 'includes/header.inc.php';
 		var errors = [];
 		if (!fileUploaded) errors.push('Please select a file to upload.');
 		if (!$id('dimensionsConfirmed').checked) errors.push('Please confirm the poster dimensions are correct.');
-		if (!$id('pickupDate').value) errors.push('Please select a pickup date.');
-		else if (!pickupSlot) errors.push('Please choose a morning or afternoon pickup.');
+		if (pickupTier === 'scheduled' && !$id('pickupDate').value) errors.push('Please pick a day for your scheduled pickup.');
 		if (!$id('name').value.trim()) errors.push('Please enter your full name.');
 		if (!$id('email').value.trim()) errors.push('Please enter your email address.');
 		if (!$id('cfop1').value.trim() || !$id('cfop2').value.trim() || !$id('cfop3').value.trim() || !$id('cfop4').value.trim()) {
@@ -607,8 +614,8 @@ require_once 'includes/header.inc.php';
 		fd.append('paperTypesId', paper.value);
 		fd.append('finishOptionsId', finish.value);
 		fd.append('posterTube', $id('posterTube').checked ? '1' : '0');
-		fd.append('pickupDate', $id('pickupDate').value);
-		fd.append('pickupSlot', pickupSlot);
+		fd.append('pickupTier', pickupTier);
+		fd.append('pickupDate', $id('pickupDate').value);   // used only when tier is scheduled
 		fd.append('name', $id('name').value);
 		fd.append('email', $id('email').value);
 		fd.append('additional_emails', $id('additional_emails').value);
@@ -663,11 +670,7 @@ require_once 'includes/header.inc.php';
 			$id(id).value = (PREFILL.cfop && PREFILL.cfop[i] != null) ? PREFILL.cfop[i] : '';
 		});
 		updateCommentsCount();
-		$id('pickupDate').value = PREFILL.pickupDate || '';
-		pickupSlot = PREFILL.pickupSlot || '';
-		if (PREFILL.pickupDate) {
-			refreshPickup();
-		}
+		// Pickup tier/date is restored in the calendar loader once dates load.
 	})();
 })();
 </script>
