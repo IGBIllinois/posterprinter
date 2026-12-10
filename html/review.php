@@ -106,6 +106,10 @@ $e     = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES); // escape-once hel
 require_once 'includes/header.inc.php';
 ?>
 <?php if (!empty($error)) { echo "<div class='alert alert-danger'>" . $e($error) . "</div>"; } ?>
+<?php $rv_ready = (string) ($o['pickupReady'] ?? ''); $rv_tier = ucfirst((string) ($o['pickupTier'] ?? '')); ?>
+<?php if ($rv_ready !== '') { ?>
+<div class='alert alert-info'><strong>Poster will be ready by:</strong> <?php echo $e($rv_ready); ?><?php if ($rv_tier !== '') { echo " <span class='text-muted'>(" . $e($rv_tier) . " pickup)</span>"; } ?></div>
+<?php } ?>
 <!-- Full-window two-panel layout (breaks out of the narrow page container). -->
 <div class='split-layout review-breakout'>
 <div class='split-details'>
@@ -148,7 +152,7 @@ $rv_is_rush  = (($o['rushOrderName'] ?? '') === 'Yes');
 
 <tbody>
 <tr class='section-head'><th colspan='2'>Dates &amp; Details</th></tr>
-<tr><td>Pick Up</td><td><?php echo $e($o['pickupDate']); ?> <?php echo $e($o['pickupSlot'] ?? ''); ?></td></tr>
+<tr><td>Pick Up</td><td><?php echo $e(ucfirst($o['pickupTier'] ?? '')); ?><?php echo $rv_ready !== '' ? ' &mdash; ready by ' . $e($rv_ready) : ''; ?></td></tr>
 <tr><td>Event</td><td><?php echo $e($o['event'] ?? ''); ?></td></tr>
 <tr><td>Comments</td><td><?php if ($rv_comments !== '') { ?>
 	<div class='comment-toggle'>

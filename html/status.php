@@ -30,6 +30,11 @@ $mailFailed = (($_GET['mail'] ?? '') === 'failed');
 // Rush is identified by the rushOrder row name 'Yes', the same way the
 // rest of the app (rush_order class) identifies it.
 $isRush = ($order->get_rush_order_name() === 'Yes');
+// Ready-by rides in orders_comments as a labeled line (no schema column yet).
+$readyBy = '';
+if (preg_match('/^Ready by:\s*(.+)$/m', (string) $order->get_comments(), $m)) {
+    $readyBy = trim($m[1]);
+}
 $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 
 require_once 'includes/header.inc.php';
@@ -41,6 +46,9 @@ require_once 'includes/header.inc.php';
 	This is a <strong>rush order</strong> and will be completed within <strong><?php echo $e(settings::get_rush_order_timeframe()); ?> business hours</strong>.
 	<?php } else { ?>
 	Your order will be completed within <strong><?php echo $e(settings::get_order_timeframe()); ?> business hours</strong>.
+	<?php } ?>
+	<?php if ($readyBy !== '') { ?>
+	Your poster will be ready by <strong><?php echo $e($readyBy); ?></strong>.
 	<?php } ?>
 	<?php if (!$mailFailed) { ?>
 	An email has been sent to you at <?php echo $e($order->get_email()); ?> with this information.
@@ -64,6 +72,7 @@ require_once 'includes/header.inc.php';
 <table class='table table-bordered table-sm'>
 <tr><td>Order Number</td><td><?php echo $e($order->get_order_id()); ?></td></tr>
 <tr><td>Submission Time</td><td><?php echo $e($order->get_time_created()); ?></td></tr>
+<?php if ($readyBy !== '') { ?><tr><td>Ready By</td><td><?php echo $e($readyBy); ?></td></tr><?php } ?>
 <tr><td>Full Name</td><td><?php echo $e($order->get_name()); ?></td></tr>
 <tr><td>Email</td><td><?php echo $e($order->get_email()); ?></td></tr>
 <tr><td>Additional Emails</td><td><?php echo $e($order->get_cc_emails()); ?></td></tr>
