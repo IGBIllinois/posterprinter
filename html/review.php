@@ -108,7 +108,7 @@ require_once 'includes/header.inc.php';
 <?php if (!empty($error)) { echo "<div class='alert alert-danger'>" . $e($error) . "</div>"; } ?>
 <?php $rv_ready = (string) ($o['pickupReady'] ?? ''); $rv_tier = ucfirst((string) ($o['pickupTier'] ?? '')); ?>
 <?php if ($rv_ready !== '') { ?>
-<div class='review-breakout'><div class='alert alert-info' style='text-align:left; margin-bottom:1rem;'><strong>Poster will be ready by:</strong> <?php echo $e($rv_ready); ?><?php if ($rv_tier !== '') { echo " <span class='text-muted'>(" . $e($rv_tier) . " pickup)</span>"; } ?></div></div>
+<div class='review-breakout'><div class='alert alert-info' style='text-align:left; margin-bottom:1rem; border: clamp(2px, 0.16vw, 5px) solid #0a58ca;'><strong>Poster will be ready by:</strong> <?php echo $e($rv_ready); ?><?php if ($rv_tier !== '') { echo " <span class='text-muted'>(" . $e($rv_tier) . " pickup)</span>"; } ?></div></div>
 <?php } ?>
 <!-- Full-window two-panel layout (breaks out of the narrow page container). -->
 <div class='split-layout review-breakout'>
@@ -163,6 +163,14 @@ $rv_is_rush  = (($o['rushOrderName'] ?? '') === 'Yes');
 <?php } ?></td></tr>
 </tbody>
 </table>
+<div class='review-actions'>
+	<form method='post' action='review.php?session=<?php echo urlencode($_GET['session'] ?? ''); ?>'>
+		<input type='hidden' name='token' value='<?php echo $e($token); ?>'>
+		<a class='btn btn-secondary' role='button' href='order.php?session=<?php echo urlencode($_GET['session'] ?? ''); ?>'>&laquo; Previous Page</a>
+		<button class='btn btn-warning' type='submit' name='cancel'>Cancel Order</button>
+		<button class='btn btn-primary' type='submit' name='confirm'>Submit Order</button>
+	</form>
+</div>
 </div>
 <div class='split-preview'>
 <?php
@@ -196,6 +204,9 @@ if (!empty($o['posterThumbFileTmpName']) && file_exists($thumbPath)) {
 	   below the details instead of squeezing them. */
 	.split-layout { display: flex; flex-wrap: wrap; gap: 2rem; align-items: flex-start; }
 	.split-details { flex: 1 1 0; min-width: min(520px, 100%); }
+	/* Action buttons sit under the details column (left), not below the whole
+	   layout, so the tall preview doesn't push them out of easy reach. */
+	.review-actions { margin-top: 1.25rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
 	.split-preview { flex: 1 1 0; min-width: min(300px, 100%); text-align: center; position: sticky; top: 80px; }
 	.split-preview img.preview-thumb { max-width: 100%; max-height: 80vh; width: auto; display: inline-block; }
 	/* Details tables: fixed layout so long unbroken text (e.g. a pasted URL
@@ -243,15 +254,4 @@ document.querySelectorAll('.comment-toggle').forEach(function (t) {
 });
 </script>
 
-<p></p>
-<div class='row'>
-	<div class='mx-auto btn-toolbar'>
-		<form method='post' action='review.php?session=<?php echo urlencode($_GET['session'] ?? ''); ?>'>
-			<input type='hidden' name='token' value='<?php echo $e($token); ?>'>
-			<a class='btn btn-secondary' role='button' href='order.php?session=<?php echo urlencode($_GET['session'] ?? ''); ?>'>&laquo; Previous Page</a>&nbsp;
-			<button class='btn btn-warning' type='submit' name='cancel'>Cancel Order</button>&nbsp;
-			<button class='btn btn-primary' type='submit' name='confirm'>Submit Order</button>
-		</form>
-	</div>
-</div>
 <?php require_once 'includes/footer.inc.php'; ?>
