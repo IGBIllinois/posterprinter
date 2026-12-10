@@ -94,8 +94,11 @@ require_once 'includes/header.inc.php';
     // image.php authorizes by order id + key (never a filesystem path).
     $img_params  = 'order_id=' . (int) $order->get_order_id() . '&key=' . urlencode((string) $order->get_key());
     $fullsize_url = "image.php?" . $img_params . "&size=full";
+    // Use the full-size image for the inline preview too, so it stays crisp when
+    // scaled; fall back to the thumbnail only if no full-size exists.
+    $panel_src = file_exists($order->get_fullsize()) ? $fullsize_url : "image.php?" . $img_params . "&size=thumb";
     echo "<a href='" . $fullsize_url . "' onclick=\"event.preventDefault(); document.getElementById('imageDialog').showModal();\">";
-    echo "<img class='img-thumbnail mx-auto d-block' src='image.php?" . $img_params . "&size=thumb' alt='Poster preview'></a>";
+    echo "<img class='img-thumbnail mx-auto d-block' src='" . $panel_src . "' alt='Poster preview'></a>";
     echo "<div class='form-text text-center'>Click to view full size</div>";
     echo "<dialog id='imageDialog' class='p-0 border-0 bg-transparent' style='max-width: 95vw; max-height: 95vh;'>";
     echo "<img src='" . $fullsize_url . "' alt='Full size poster' style='display:block; max-width: 95vw; max-height: 95vh; object-fit: contain;'>";
