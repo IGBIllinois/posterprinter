@@ -108,7 +108,7 @@ require_once 'includes/header.inc.php';
 <?php if (!empty($error)) { echo "<div class='alert alert-danger'>" . $e($error) . "</div>"; } ?>
 <?php $rv_ready = (string) ($o['pickupReady'] ?? ''); $rv_tier = ucfirst((string) ($o['pickupTier'] ?? '')); ?>
 <?php if ($rv_ready !== '') { ?>
-<div class='alert alert-info' style='text-align:left;'><strong>Poster will be ready by:</strong> <?php echo $e($rv_ready); ?><?php if ($rv_tier !== '') { echo " <span class='text-muted'>(" . $e($rv_tier) . " pickup)</span>"; } ?></div>
+<div class='review-breakout'><div class='alert alert-info' style='text-align:left; margin-bottom:1rem;'><strong>Poster will be ready by:</strong> <?php echo $e($rv_ready); ?><?php if ($rv_tier !== '') { echo " <span class='text-muted'>(" . $e($rv_tier) . " pickup)</span>"; } ?></div></div>
 <?php } ?>
 <!-- Full-window two-panel layout (breaks out of the narrow page container). -->
 <div class='split-layout review-breakout'>
