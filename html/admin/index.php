@@ -24,11 +24,10 @@ $orders = functions::getCurrentOrders($db);
 // column yet). Read it for display and sort by it: soonest pickup first,
 // orders without one (older orders) at the end, ties by order number.
 foreach ($orders as &$o) {
-	// e.g. "2026-10-29 afternoon"; sorts correctly as text (morning < afternoon
-	// is handled by the explicit slot order below).
-	$o['pickup'] = preg_match('/^Requested pickup: (\d{4}-\d{2}-\d{2})(?: (morning|afternoon))?/m', (string) $o['orders_comments'], $m)
-		? trim($m[1] . ' ' . ($m[2] ?? '')) : '';
-	$o['pickup_key'] = ($o['pickup'] === '') ? '' : $m[1] . (($m[2] ?? '') === 'afternoon' ? '-2' : '-1');
+	// e.g. "2026-10-29"; sorts as text, soonest first.
+	$o['pickup'] = preg_match('/^Requested pickup: (\d{4}-\d{2}-\d{2})/m', (string) $o['orders_comments'], $m)
+		? $m[1] : '';
+	$o['pickup_key'] = $o['pickup'];
 }
 unset($o);
 usort($orders, function ($a, $b) {

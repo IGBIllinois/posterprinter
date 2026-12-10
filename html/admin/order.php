@@ -103,7 +103,7 @@ require_once 'includes/header.inc.php';
 // the comments (no DB columns yet). Pull each out into its own row so staff
 // always see them, even with the comments collapsed. Display only; the
 // stored comments are not changed. Older orders without these lines show blank.
-$labeled = ['PI' => '', 'Event' => '', 'Requested pickup' => ''];
+$labeled = ['PI' => '', 'Event' => '', 'Requested pickup' => '', 'Pickup type' => '', 'Ready by' => ''];
 foreach (array_keys($labeled) as $label) {
 	if (preg_match('/^' . preg_quote($label, '/') . ': (.+)$/m', (string) $order->get_comments(), $m)) {
 		$labeled[$label] = trim($m[1]);
@@ -151,12 +151,13 @@ $is_rush = ($order->get_rush_order_name() === 'Yes');
 <tbody>
 <tr class='section-head'><th colspan='2'>Dates &amp; Details</th></tr>
 <tr><td class='text-end'>Submitted</td><td><?php echo $h($order->get_time_created()); ?></td></tr>
-<tr><td class='text-end'>Requested Pickup</td><td><?php echo $h($labeled['Requested pickup']); ?></td></tr>
+<tr><td class='text-end'>Requested Pickup</td><td><?php echo $h($labeled['Requested pickup']); if ($labeled['Pickup type'] !== '') { echo " <span class='text-muted'>(" . $h($labeled['Pickup type']) . ")</span>"; } ?></td></tr>
+<tr><td class='text-end'>Ready By</td><td><?php echo $h($labeled['Ready by']); ?></td></tr>
 <tr><td class='text-end'>Event</td><td><?php echo $h($labeled['Event']); ?></td></tr>
 <?php
 // The customer's own comments: everything except the PI / Event /
 // Requested pickup lines, which already have their own rows above.
-$customer_comments = trim(preg_replace('/^(PI|Event|Requested pickup): .*$\R?/m', '', (string) $order->get_comments()));
+$customer_comments = trim(preg_replace('/^(PI|Event|Requested pickup|Pickup type|Ready by): .*$\R?/m', '', (string) $order->get_comments()));
 ?>
 <tr><td class='text-end'>Comments</td><td><?php if ($customer_comments !== '') {
 	// Preview: first 20 characters, then "...". Click to expand the full text.
