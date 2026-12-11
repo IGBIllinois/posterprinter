@@ -107,9 +107,7 @@ if (isset($_POST['login'])) {
 			<input class='form-control' type='text' autocapitalize='off' tabindex='1' 
 				name='username' tabindex='1' placeholder='Username'
 				value='<?php if (isset($username)) { echo htmlspecialchars($username, ENT_QUOTES); } ?>'>
-			<div class="input-group-append">
-				<span class='input-group-text'> <i class='fa fa-user'></i></span>
-			</div>
+			<span class='input-group-text'> <i class='fa fa-user'></i></span>
 			</div>
 	</div>
 	<div class='mb-3'>
@@ -117,9 +115,7 @@ if (isset($_POST['login'])) {
 			<div class='input-group'>
 			<input class='form-control' type='password' name='password' tabindex='2'
 			placeholder='Password' tabindex='2'>		
-			<div class='input-group-append'>
-				<span class='input-group-text'><i class='fa fa-lock'></i></span>
-			</div>
+			<span class='input-group-text'><i class='fa fa-lock'></i></span>
 			</div>
 
 	</div>

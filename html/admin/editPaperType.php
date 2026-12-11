@@ -88,11 +88,11 @@ else
 	</tr>
 	<tr>
 		<td class='text-end'>Cost per Inch:</td>
-		<td><div class='input-group'><div class='input-group-prepend'><span class='input-group-text'>$</span></div><input class='form-control' type='text' name='cost' value='<?php echo htmlspecialchars((string) $cost, ENT_QUOTES); ?>' / size='6'></div></td>
+		<td><div class='input-group'><span class='input-group-text'>$</span><input class='form-control' type='text' name='cost' value='<?php echo htmlspecialchars((string) $cost, ENT_QUOTES); ?>' size='6'></div></td>
 	</tr>
 	<tr>
 		<td class='text-end'>Width:</td>
-		<td><div class='input-group col-md-3'><input class='form-control' type='text' name='width' value='<?php echo htmlspecialchars((string) $width, ENT_QUOTES); ?>' / maxlength='2' size='3'><div class='input-group-append'><span class='input-group-text'>Inches</span><div></div> </td>
+		<td><div class='input-group col-md-3'><input class='form-control' type='text' name='width' value='<?php echo htmlspecialchars((string) $width, ENT_QUOTES); ?>' maxlength='2' size='3'><span class='input-group-text'>Inches</span></div></td>
 	</tr>
 	</table>
 	<br><input class='btn btn-primary' type='submit' name='editPaperType' value='Update Paper Type' onClick='return confirmUpdate()'>
