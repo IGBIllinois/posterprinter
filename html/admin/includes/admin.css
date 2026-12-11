@@ -1,0 +1,63 @@
+/*
+ * admin.css - shared styling for the Poster Printer admin pages.
+ * One place for the admin look: sidebar, page headers, tables, forms, graphs.
+ * Rules are scoped to .admin-content (the content column) so they don't affect
+ * the top navbar or the sidebar unless intended.
+ */
+
+/* ---- Sidebar menu ------------------------------------------------------- */
+.sidebar-nav .list-group-item {
+	border: 0;
+	border-bottom: 1px solid #e9ecef;
+	padding: 0.65rem 1rem;
+	font-size: 1rem;
+	color: #2b2f33;
+}
+.sidebar-nav .list-group-item:first-child { border-top: 1px solid #e9ecef; }
+.sidebar-nav .list-group-item:hover { background: #f1f6ff; }
+.sidebar-nav .list-group-item.active {
+	background: #0d6efd;
+	border-color: #0d6efd;
+	color: #fff;
+}
+
+/* ---- Content area + page headers --------------------------------------- */
+.admin-content { padding-top: 0.25rem; }
+
+/* Every admin page opens with <h3> + <hr>; make that a consistent header. */
+.admin-content h3 {
+	font-weight: 600;
+	margin-bottom: 0.35rem;
+}
+.admin-content h4 {
+	font-weight: 600;
+	margin-top: 1rem;
+}
+.admin-content hr {
+	margin-top: 0.5rem;
+	margin-bottom: 1.25rem;
+	border-top: 2px solid #dee2e6;
+	opacity: 1;
+}
+
+/* ---- Tables ------------------------------------------------------------- */
+.admin-content .table { background: #fff; }
+.admin-content .table th {
+	background: #f1f3f5;
+	border-bottom: 2px solid #dee2e6;
+	font-weight: 600;
+}
+.admin-content .table td,
+.admin-content .table th { vertical-align: middle; }
+
+/* ---- Server-rendered stat graphs (JpGraph) ----------------------------- */
+/* Keep them responsive and at a sensible size until charts move to Chart.js. */
+.admin-content img[src*="graph.php"] {
+	max-width: min(100%, 720px);
+	height: auto;
+	display: block;
+	margin: 1rem auto;
+}
+
+/* ---- Forms ------------------------------------------------------------- */
+.admin-content label { font-weight: 500; }

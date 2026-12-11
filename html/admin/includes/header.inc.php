@@ -12,6 +12,7 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel='stylesheet' type="text/css" href='../vendor/components/jqueryui/themes/base/jquery-ui.css'>
 <link rel="stylesheet" type="text/css" href="../vendor/fortawesome/font-awesome/css/all.min.css">
+<link rel="stylesheet" type="text/css" href="includes/admin.css">
 
 
 <title><?php echo settings::get_title(); ?> Administration</title>
@@ -33,7 +34,7 @@
 
 <div class='container-fluid'>
 	<div class="row">
-	<div class="col-md-2 col-lg-2 col-xl-2">
+	<div class="col-md-3 col-lg-2">
 		<?php
 		// Side menu as a stacked list of buttons; the current page is highlighted.
 		$admin_menu = [
@@ -57,4 +58,4 @@
 		<?php } ?>
 		</div>
 	</div>
-	<div class="col-md-10 col-lg-10 col-xl-10">
+	<div class="col-md-9 col-lg-10 admin-content">
