@@ -152,10 +152,13 @@ class settings {
 		return self::SESSION_TIMEOUT;
 	}
 	public static function get_session_name() {
-		if (defined("SESSION_NAME")) {
+		// The session library rejects an empty name (it triggers a
+		// session_name() warning on every request). Fall back to a sane
+		// default when SESSION_NAME is undefined or left blank in settings.
+		if (defined("SESSION_NAME") && SESSION_NAME !== "") {
 			return SESSION_NAME;
 		}
-		return NULL;
+		return "posterprinter";
 	}
 	public static function get_twig_dir() {
 		$dir = dirname(__DIR__) . "/" . TWIG_DIR;
