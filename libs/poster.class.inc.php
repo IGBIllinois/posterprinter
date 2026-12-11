@@ -176,7 +176,7 @@ class poster {
 		$thumb_path = self::get_thumb_path($filename);
 		$fullsize_path = self::get_fullsize_path($filename);
 		$basename = basename($filename);
-		$basename = strtolower(reset(explode(".",$basename)));
+		$basename = strtolower(explode(".",$basename)[0]);
 		$tmp_path = self::get_tmp_path() . "/" . $basename . ".jpg";
 		if (file_exists($fullsize_path)) {
 			unlink($fullsize_path);
@@ -210,7 +210,7 @@ class poster {
 
 	public static function get_thumb_path($filename) {
 		$basename = basename($filename);
-		$basename = strtolower(reset(explode(".",$basename)));
+		$basename = strtolower(explode(".",$basename)[0]);
 		$thumb_filename = "thumb_" . $basename . ".jpg";
 		$full_path = self::get_tmp_path() . "/" . $thumb_filename;
 		return $full_path;
@@ -219,7 +219,7 @@ class poster {
 
 	public static function get_fullsize_path($filename) {
 		$basename = basename($filename);
-		$basename = strtolower(reset(explode(".",$basename)));
+		$basename = strtolower(explode(".",$basename)[0]);
 		$thumb_filename = "fullsize_" . $basename . ".jpg";
 		$full_path = self::get_tmp_path() . "/" . $thumb_filename;
 		return $full_path;
