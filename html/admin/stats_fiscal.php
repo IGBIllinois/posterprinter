@@ -72,7 +72,7 @@ $graph_form .= "</select>";
 ?>
 
 
-<h3>Yearly Statistics - <?php echo $year; ?></h3>
+<h3>Fiscal Statistics - <?php echo $year; ?></h3>
 <form class='d-flex align-items-center' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>' method='get'>
 <div class='mb-3'>
         <label for='year'>Year:</label>
