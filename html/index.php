@@ -53,11 +53,12 @@ $start_url = 'order.php?session=' . urlencode($session->get_session_id());
 <link rel='stylesheet' type='text/css' href='vendor/components/jqueryui/themes/base/jquery-ui.css'>
 <link rel="stylesheet" type="text/css" href="vendor/twbs/bootstrap/dist/css/bootstrap.min.css">
 <link rel="stylesheet" type="text/css" href="vendor/fortawesome/font-awesome/css/all.min.css">
+<link rel="stylesheet" type="text/css" href="includes/site.css">
 
 <title><?php echo settings::get_title(); ?></title>
 
 </head>
-<body style='padding-top: 70px;'>
+<body style='padding-top: 4.375rem;'>
 <nav class="navbar fixed-top navbar-dark bg-dark">
 	<a class='navbar-brand py-0' href='#'><?php echo settings::get_title(); ?></a>
 		<span class='navbar-text py-0'>Version <?php echo settings::get_version(); ?>&nbsp;

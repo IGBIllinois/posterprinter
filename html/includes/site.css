@@ -1,0 +1,11 @@
+/*
+ * site.css - shared styling for the public Poster Printer pages.
+ * Currently: fluid root-font scaling so the whole public UI (text,
+ * controls, the order form, Bootstrap components) scales together on
+ * high-DPI displays, matching the admin side.
+ */
+
+/* Tuned on a 4K viewport: ~26px at 3840 CSS px = 0.68vw. The 16px floor
+ * keeps ~1080p screens at today's size; the 30px ceiling caps very wide
+ * displays. */
+html { font-size: clamp(16px, 0.68vw, 30px); }

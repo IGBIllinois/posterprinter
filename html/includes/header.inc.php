@@ -11,9 +11,10 @@
 <link rel='stylesheet' type='text/css' href='vendor/components/jqueryui/themes/base/jquery-ui.css'>
 <link rel="stylesheet" type="text/css" href="vendor/twbs/bootstrap/dist/css/bootstrap.min.css">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" type="text/css" href="includes/site.css">
 <title><?php echo settings::get_title(); ?></title>
 </head>
-<body style='padding-top: 70px;'>
+<body style='padding-top: 4.375rem;'>
 <div style="position:fixed;top:0;left:0;z-index:9999;background:#ff4444;color:#fff;padding:2px 10px;font-size:12px;font-weight:bold;border-bottom-right-radius:6px;">heel-two</div>
 <nav class="navbar fixed-top navbar-dark bg-dark">
 	<a class='navbar-brand py-0' href='#'><?php echo settings::get_title(); ?></a>
