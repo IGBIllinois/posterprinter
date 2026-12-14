@@ -5,6 +5,14 @@
  * the top navbar or the sidebar unless intended.
  */
 
+/* ---- Fluid scale -------------------------------------------------------- */
+/* Drive the whole admin UI from the root font-size so the sidebar, tables,
+ * controls, headings and graphs scale together (Bootstrap 5 is rem-based).
+ * Tuned on a 4K viewport: ~26px at 3840 CSS px = 0.68vw. The 16px floor keeps
+ * ~1080p screens at today's size; the 30px ceiling caps very wide displays.
+ * admin.css loads only on admin pages, so this html rule stays scoped here. */
+html { font-size: clamp(16px, 0.68vw, 30px); }
+
 /* ---- Sidebar menu ------------------------------------------------------- */
 .sidebar-nav .list-group-item {
 	border: 0;
@@ -53,7 +61,7 @@
 /* ---- Server-rendered stat graphs (JpGraph) ----------------------------- */
 /* Keep them responsive and at a sensible size until charts move to Chart.js. */
 .admin-content img[src*="graph.php"] {
-	max-width: min(100%, 900px);
+	max-width: min(100%, 56.25rem);
 	height: auto;
 	display: block;
 	margin: 1rem auto;

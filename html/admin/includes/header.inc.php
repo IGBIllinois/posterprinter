@@ -19,7 +19,7 @@
 
 </head>
 
-<body class='d-flex flex-column min-vh-100' style='padding-top: 70px; padding-bottom: 60px;'>
+<body class='d-flex flex-column min-vh-100' style='padding-top: 4.375rem; padding-bottom: 3.75rem;'>
 <?php require_once __DIR__ . '/about.inc.php'; ?>
 <nav class="navbar fixed-top navbar-dark bg-dark">
         <a class='navbar-brand py-0' href='#'><?php echo settings::get_title(); ?> Administration</a>
