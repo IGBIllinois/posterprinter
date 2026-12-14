@@ -6,8 +6,8 @@
  *   - a "Years" popover to compare up to 15 years
  *   - click a bar to select it (highlighted perimeter); selections appear in
  *     a horizontal panel above the graph as one light-blue box per year
- *     (year + total at top, up to 3 months shown; click a box to expand/
- *     collapse the rest). Click a bar again to deselect.
+ *     (year + total at top; months in a row with totals beneath). More than
+ *     three months collapse behind a horizontal expander.
  *   - "Reset" returns to the page default (a single year)
  *   - graph width steps up per group of 3 selected years
  *
@@ -24,6 +24,7 @@ var STATS_COLORS = [
 var STATS_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var STATS_SELECT_BORDER = '#212529';
 var STATS_WIDTHS = { 1: '60%', 2: '74%', 3: '85%', 4: '93%', 5: '100%' };
+var STATS_FONT = 15;
 
 function statsOrdersPerMonth(cfg) {
 	var maxYears = cfg.maxYears || STATS_COLORS.length;
@@ -32,7 +33,7 @@ function statsOrdersPerMonth(cfg) {
 	var available = [];
 	var seriesData = {};
 	var picked = {};          // "year-month" -> {y,m,v}
-	var expandedYear = null;  // which year box is expanded
+	var expandedYear = null;  // which year box is expanded (shows all months)
 	var chart = null;
 
 	var elChart     = document.getElementById('opmChart');
@@ -68,7 +69,7 @@ function statsOrdersPerMonth(cfg) {
 				borderColor: STATS_SELECT_BORDER,
 				borderWidth: borderWidths(y),
 				borderRadius: 3,
-				maxBarThickness: 40
+				maxBarThickness: 60
 			};
 		});
 	}
@@ -95,11 +96,13 @@ function statsOrdersPerMonth(cfg) {
 			var total = arr.reduce(function (s, p) { return s + p.v; }, 0);
 			var expanded = (expandedYear === y);
 			var show = expanded ? arr : arr.slice(0, 3);
-			var rows = show.map(function (p) {
-				return "<div class='opm-ybox-row'><span>" + STATS_MONTHS[p.m] + "</span><span>" + p.v + "</span></div>";
+			var cols = show.map(function (p) {
+				return "<div class='opm-mcol'><div class='opm-mname'>" + STATS_MONTHS[p.m] + "</div><div class='opm-mval'>" + p.v + "</div></div>";
 			}).join('');
-			var more = (!expanded && arr.length > 3) ? "<div class='opm-ybox-more'>+" + (arr.length - 3) + " more</div>" : "";
-			return "<div class='opm-ybox' data-ybox='" + y + "'><div class='opm-ybox-head'><span>" + y + "</span><span>" + total + " orders</span></div>" + rows + more + "</div>";
+			var more = (!expanded && arr.length > 3) ? "<div class='opm-more'>&rsaquo;</div>" : "";
+			return "<div class='opm-ybox' data-ybox='" + y + "'>"
+				+ "<div class='opm-ybox-head'><span>" + y + ":</span><span>" + total + " orders</span></div>"
+				+ "<div class='opm-ybox-grid'>" + cols + more + "</div></div>";
 		}).join('');
 	}
 
@@ -115,9 +118,15 @@ function statsOrdersPerMonth(cfg) {
 				maintainAspectRatio: false,
 				plugins: {
 					legend: { display: false },
-					tooltip: { callbacks: { title: function (items) { return STATS_MONTHS[items[0].dataIndex] + ' ' + items[0].dataset.label; } } }
+					tooltip: {
+						bodyFont: { size: STATS_FONT }, titleFont: { size: STATS_FONT },
+						callbacks: { title: function (items) { return STATS_MONTHS[items[0].dataIndex] + ' ' + items[0].dataset.label; } }
+					}
 				},
-				scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } },
+				scales: {
+					x: { grid: { display: false }, ticks: { font: { size: STATS_FONT } } },
+					y: { beginAtZero: true, ticks: { precision: 0, stepSize: 10, font: { size: STATS_FONT } } }
+				},
 				onClick: function (e, els) {
 					if (!els.length) { return; }
 					var y = asc()[els[0].datasetIndex];

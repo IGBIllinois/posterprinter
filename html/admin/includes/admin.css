@@ -150,17 +150,21 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 	border: 1px solid #9ec5fe;
 	border-radius: 0.5rem;
 	padding: 8px 10px;
-	min-width: 135px;
 	cursor: pointer;
+	display: flex;
+	flex-direction: column;
 }
-.admin-content .opm-ybox-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; font-size: 0.8rem; margin-bottom: 4px; color: #084298; }
-.admin-content .opm-ybox-row { display: flex; justify-content: space-between; gap: 14px; font-size: 0.8rem; color: #0a58ca; }
-.admin-content .opm-ybox-more { font-size: 0.72rem; color: #3d6fb4; margin-top: 2px; }
+.admin-content .opm-ybox-head { display: flex; justify-content: space-between; gap: 14px; font-weight: 500; font-size: 0.8rem; margin-bottom: 6px; color: #000; }
+.admin-content .opm-ybox-grid { display: flex; align-items: flex-start; gap: 12px; }
+.admin-content .opm-mcol { text-align: center; }
+.admin-content .opm-mname { font-size: 0.78rem; color: #000; }
+.admin-content .opm-mval { font-size: 0.85rem; font-weight: 500; color: #000; }
+.admin-content .opm-more { align-self: center; font-size: 1.1rem; font-weight: 600; color: #0a58ca; margin-left: 2px; }
 .admin-content .opm-chartwrap { margin: 0 auto; width: 100%; }
 .admin-content .opm-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 0.8rem; color: #6c757d; justify-content: center; }
 .admin-content .opm-legend-item { display: flex; align-items: center; gap: 4px; }
 .admin-content .opm-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-.admin-content .opm-canvas { position: relative; height: 440px; }
+.admin-content .opm-canvas { position: relative; height: 660px; }
 .admin-content .opm-popover { display: none; position: absolute; top: 2.4rem; right: 0; z-index: 20; width: 230px; background: #fff; border: 1px solid #dee2e6; border-radius: 0.5rem; box-shadow: 0 4px 16px rgba(0,0,0,.12); padding: 10px 12px; }
 .admin-content .opm-pop-head { font-weight: 500; font-size: 0.85rem; margin-bottom: 6px; }
 .admin-content .opm-pop-list { display: flex; flex-wrap: wrap; gap: 6px; }
