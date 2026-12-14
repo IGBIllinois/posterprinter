@@ -69,3 +69,64 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 
 /* ---- Forms ------------------------------------------------------------- */
 .admin-content label { font-weight: 500; }
+
+/* ---- Statistics dashboard ---------------------------------------------- */
+/* Shared layout for the stats pages (see includes/stats_dashboard.inc.php):
+ * a header row, a row of KPI tiles, and the chart in its own card. */
+.admin-content .stats-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin-bottom: 1rem;
+}
+.admin-content .stats-title { margin: 0; }
+.admin-content .stats-subtitle {
+	font-size: 0.875rem;
+	color: #6c757d;
+	margin-top: 0.15rem;
+}
+.admin-content .stats-controls-inner {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+.admin-content .stat-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1.5rem;
+}
+.admin-content .stat-tile {
+	background: #f1f3f5;
+	border-radius: 0.5rem;
+	padding: 0.9rem 1rem;
+}
+.admin-content .stat-tile-label {
+	font-size: 0.8rem;
+	color: #6c757d;
+	margin-bottom: 0.35rem;
+}
+.admin-content .stat-tile-value {
+	font-size: 1.5rem;
+	font-weight: 500;
+	line-height: 1.1;
+}
+.admin-content .stat-card {
+	background: #fff;
+	border: 1px solid #e9ecef;
+	border-radius: 0.75rem;
+	padding: 1rem 1.25rem;
+}
+.admin-content .stat-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin-bottom: 0.75rem;
+}
+.admin-content .stat-card-title { font-weight: 500; }
+.admin-content .stat-chart { text-align: center; }
