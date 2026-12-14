@@ -3,28 +3,54 @@
 //
 //  stats_dashboard.inc.php
 //
-//  Shared renderer for the admin statistics pages. Draws a
-//  consistent dashboard: a header row (title + controls), a row of
-//  KPI tiles, and the chart in its own card with an optional
+//  Shared renderer + helpers for the admin statistics pages. Draws a
+//  consistent dashboard: a centered header (title + prominent period),
+//  a row of KPI tiles, and the chart in its own card with an optional
 //  graph-type selector. One place to style every stats page.
 //
-//  render_stats_dashboard([
-//    'title'        => 'Fiscal Statistics',
-//    'subtitle'     => 'Jul 1, 2026 - Jun 30, 2027',   // optional
-//    'controls'     => '<div class="stats-controls-inner">...</div>', // raw HTML
-//    'metrics'      => [ ['label'=>'Total','value'=>'$188.60'], ... ],
-//    'chart_title'  => 'Breakdown',
-//    'chart_select' => '<form ...><select ...></select></form>',      // optional
-//    'chart_img'    => 'graph.php?...',               // optional
-//  ]);
-//
 ///////////////////////////////////////////////////////
+
+// Resolve the viewing year: an explicit ?year wins and is remembered for
+// the session, so the chosen year carries across the stats pages; otherwise
+// fall back to the remembered year, then the page default. Always clamped to
+// the page's selectable range so a carried-over year is never out of range.
+function stats_year($session, $min_year, $max_year, $default)
+{
+	if (isset($_GET['year'])) {
+		$y = (int) $_GET['year'];
+		$session->set_session(array('stats_year' => $y));
+	}
+	elseif ($session->get_var('stats_year') !== null && $session->get_var('stats_year') !== '') {
+		$y = (int) $session->get_var('stats_year');
+	}
+	else {
+		$y = (int) $default;
+	}
+	return max((int) $min_year, min($y, (int) $max_year));
+}
+
+// Same idea for the month (monthly page only).
+function stats_month($session, $default)
+{
+	if (isset($_GET['month'])) {
+		$m = (int) $_GET['month'];
+		$session->set_session(array('stats_month' => $m));
+	}
+	elseif ($session->get_var('stats_month') !== null && $session->get_var('stats_month') !== '') {
+		$m = (int) $session->get_var('stats_month');
+	}
+	else {
+		$m = (int) $default;
+	}
+	return max(1, min($m, 12));
+}
 
 function render_stats_dashboard(array $o)
 {
 	$h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 
 	$title        = $o['title']        ?? '';
+	$period       = $o['period']       ?? '';
 	$subtitle     = $o['subtitle']     ?? '';
 	$controls     = $o['controls']     ?? '';
 	$metrics      = $o['metrics']      ?? array();
@@ -33,12 +59,14 @@ function render_stats_dashboard(array $o)
 	$chart_img    = $o['chart_img']    ?? '';
 
 	echo "<div class='stats-header'>\n";
-	echo "	<div>\n";
-	echo "		<h3 class='stats-title'>" . $h($title) . "</h3>\n";
-	if ($subtitle !== '') {
-		echo "		<div class='stats-subtitle'>" . $h($subtitle) . "</div>\n";
+	echo "	<h3 class='stats-title'>" . $h($title);
+	if ($period !== '') {
+		echo " <span class='stats-period'>" . $h($period) . "</span>";
 	}
-	echo "	</div>\n";
+	echo "</h3>\n";
+	if ($subtitle !== '') {
+		echo "	<div class='stats-subtitle'>" . $h($subtitle) . "</div>\n";
+	}
 	if ($controls !== '') {
 		echo "	<div class='stats-controls'>" . $controls . "</div>\n";
 	}

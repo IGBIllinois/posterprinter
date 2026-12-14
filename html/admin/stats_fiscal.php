@@ -4,19 +4,13 @@ require_once 'includes/session.inc.php';
 require_once 'includes/header.inc.php';
 require_once 'includes/stats_dashboard.inc.php';
 
-$month = date('m');
-if (isset($_GET['year'])) {
-	$year = (int) $_GET['year'];
-}
-else {
-	$year = ($month < 7) ? (int) date('Y') : (int) date('Y') + 1;
-}
-
+$min_year = functions::get_minimal_year($db);
 $this_fiscal_year = (date('m') < 7) ? (int) date('Y') : (int) date('Y') + 1;
+$year = stats_year($session, $min_year, $this_fiscal_year, $this_fiscal_year);
+
 $start_date = ($year - 1) . "/07/01";
 $end_date   = $year . "/06/30";
 
-$min_year = functions::get_minimal_year($db);
 $url_navigation = html::get_url_navigation_year($_SERVER['PHP_SELF'], $year);
 $stats = new statistics($db, $start_date, $end_date);
 
@@ -29,15 +23,14 @@ $graph_types = array(
 
 $self = htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES);
 
-// Year selector
-$year_select = "<select class='form-select form-select-sm' style='width:auto' name='year'>";
-for ($i = $min_year; $i <= date('Y'); $i++) {
+// Year selector (auto-submits on change; runs through the current fiscal year)
+$year_select = "<select class='form-select form-select-sm' style='width:auto' name='year' onchange='this.form.submit();'>";
+for ($i = $min_year; $i <= $this_fiscal_year; $i++) {
 	$sel = ($i == $year) ? ' selected' : '';
 	$year_select .= "<option value='$i'$sel>$i</option>";
 }
 $year_select .= "</select>";
 
-// Prev / next fiscal year (Next is disabled once we reach the current FY)
 $back = htmlspecialchars($url_navigation['back_url'], ENT_QUOTES);
 $fwd  = htmlspecialchars($url_navigation['forward_url'], ENT_QUOTES);
 $prev_btn = "<a class='btn btn-outline-secondary btn-sm' href='$back'>&lsaquo; Prev</a>";
@@ -47,14 +40,10 @@ $next_btn = ($year >= $this_fiscal_year)
 
 $controls = "<div class='stats-controls-inner'>"
 	. $prev_btn
-	. "<form class='d-flex align-items-center gap-2 mb-0' method='get' action='$self'>"
-	. $year_select
-	. "<button class='btn btn-primary btn-sm' type='submit'>Get Records</button>"
-	. "</form>"
+	. "<form class='d-flex align-items-center mb-0' method='get' action='$self'>" . $year_select . "</form>"
 	. $next_btn
 	. "</div>";
 
-// Graph-type selector (reloads the chart in place)
 $graph_action = htmlspecialchars($_SERVER['PHP_SELF'] . "?year=" . $year, ENT_QUOTES);
 $graph_select = "<form class='mb-0' name='selectGraph' id='selectGraph' method='post' action='$graph_action'>"
 	. "<select class='form-select form-select-sm' style='width:auto' name='graph_type' onChange='document.selectGraph.submit();'>";
@@ -81,6 +70,7 @@ $metrics = array(
 
 render_stats_dashboard(array(
 	'title'        => 'Fiscal Statistics',
+	'period'       => 'FY ' . $year,
 	'subtitle'     => date('M j, Y', strtotime($start_date)) . ' - ' . date('M j, Y', strtotime($end_date)),
 	'controls'     => $controls,
 	'metrics'      => $metrics,
