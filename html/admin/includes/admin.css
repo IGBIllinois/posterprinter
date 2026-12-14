@@ -130,3 +130,23 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 }
 .admin-content .stat-card-title { font-weight: 500; }
 .admin-content .stat-chart { text-align: center; }
+
+/* ---- Interactive charts (Chart.js) ------------------------------------- */
+.admin-content .opm-wrap { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.admin-content .opm-main { flex: 1 1 360px; min-width: 300px; }
+.admin-content .opm-canvas { position: relative; height: 360px; }
+.admin-content .opm-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 0.8rem; color: #6c757d; }
+.admin-content .opm-legend-item { display: flex; align-items: center; gap: 4px; }
+.admin-content .opm-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.admin-content .opm-side { flex: 0 1 220px; min-width: 190px; position: relative; }
+.admin-content .opm-side-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.admin-content .opm-side-btns { display: flex; gap: 6px; }
+.admin-content .opm-tally { font-size: 0.85rem; color: #495057; }
+.admin-content .opm-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.admin-content .opm-row .opm-val { font-weight: 500; }
+.admin-content .opm-sum { border-top: 1px solid #e9ecef; margin-top: 4px; padding-top: 4px; font-weight: 500; }
+.admin-content .opm-popover { display: none; position: absolute; top: 2.4rem; right: 0; z-index: 20; width: 230px; background: #fff; border: 1px solid #dee2e6; border-radius: 0.5rem; box-shadow: 0 4px 16px rgba(0,0,0,.12); padding: 10px 12px; }
+.admin-content .opm-pop-head { font-weight: 500; font-size: 0.85rem; margin-bottom: 6px; }
+.admin-content .opm-pop-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-content .opm-year { padding: 3px 10px; border-radius: 999px; border: 1px solid #ced4da; background: #fff; font-size: 0.8rem; cursor: pointer; }
+.admin-content .opm-pop-note { font-size: 0.72rem; color: #adb5bd; margin-top: 8px; }

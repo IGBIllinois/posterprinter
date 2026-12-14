@@ -5,8 +5,10 @@
 //
 //  Shared renderer + helpers for the admin statistics pages. Draws a
 //  consistent dashboard: a centered header (title + prominent period),
-//  a row of KPI tiles, and the chart in its own card with an optional
-//  graph-type selector. One place to style every stats page.
+//  a row of KPI tiles, and the chart in its own card. The chart is
+//  either a static image ('chart_img') or raw interactive markup
+//  ('chart_html', e.g. a Chart.js canvas), with an optional
+//  graph-type selector.
 //
 ///////////////////////////////////////////////////////
 
@@ -57,6 +59,7 @@ function render_stats_dashboard(array $o)
 	$chart_title  = $o['chart_title']  ?? '';
 	$chart_select = $o['chart_select'] ?? '';
 	$chart_img    = $o['chart_img']    ?? '';
+	$chart_html   = $o['chart_html']   ?? '';
 
 	echo "<div class='stats-header'>\n";
 	echo "	<h3 class='stats-title'>" . $h($title);
@@ -83,7 +86,7 @@ function render_stats_dashboard(array $o)
 		echo "</div>\n";
 	}
 
-	if ($chart_img !== '' || $chart_select !== '') {
+	if ($chart_html !== '' || $chart_img !== '' || $chart_select !== '') {
 		echo "<div class='stat-card'>\n";
 		echo "	<div class='stat-card-head'>\n";
 		echo "		<div class='stat-card-title'>" . $h($chart_title) . "</div>\n";
@@ -91,7 +94,10 @@ function render_stats_dashboard(array $o)
 			echo "		<div class='stat-card-control'>" . $chart_select . "</div>\n";
 		}
 		echo "	</div>\n";
-		if ($chart_img !== '') {
+		if ($chart_html !== '') {
+			echo $chart_html . "\n";
+		}
+		elseif ($chart_img !== '') {
 			echo "	<div class='stat-chart'><img src='" . $h($chart_img) . "' alt='" . $h($chart_title) . " chart'></div>\n";
 		}
 		echo "</div>\n";
