@@ -63,7 +63,6 @@ $chart_html = "<div class='opm-wrap'>
 render_stats_dashboard(array(
 	'title'       => 'Orders Per Month',
 	'period'      => (string) $year,
-	'subtitle'    => 'Calendar year ' . $year,
 	'controls'    => $controls,
 	'metrics'     => $metrics,
 	'chart_title' => 'Orders per month',

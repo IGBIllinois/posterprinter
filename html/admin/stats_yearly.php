@@ -69,7 +69,6 @@ $metrics = array(
 render_stats_dashboard(array(
 	'title'        => 'Yearly Statistics',
 	'period'       => (string) $year,
-	'subtitle'     => 'Calendar year ' . $year,
 	'controls'     => $controls,
 	'metrics'      => $metrics,
 	'chart_title'  => 'Breakdown',

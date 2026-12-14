@@ -133,12 +133,12 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 
 /* ---- Interactive charts (Chart.js) ------------------------------------- */
 .admin-content .opm-wrap { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
-.admin-content .opm-main { flex: 1 1 360px; min-width: 300px; }
+.admin-content .opm-main { flex: 1 1 0; min-width: 0; }
 .admin-content .opm-canvas { position: relative; height: 360px; }
 .admin-content .opm-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 0.8rem; color: #6c757d; }
 .admin-content .opm-legend-item { display: flex; align-items: center; gap: 4px; }
 .admin-content .opm-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-.admin-content .opm-side { flex: 0 1 220px; min-width: 190px; position: relative; }
+.admin-content .opm-side { flex: 0 1 240px; min-width: 0; position: relative; background: #fff; border: 1px solid #e9ecef; border-radius: 0.75rem; padding: 12px 14px; }
 .admin-content .opm-side-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .admin-content .opm-side-btns { display: flex; gap: 6px; }
 .admin-content .opm-tally { font-size: 0.85rem; color: #495057; }
