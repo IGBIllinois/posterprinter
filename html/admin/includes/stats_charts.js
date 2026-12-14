@@ -96,8 +96,9 @@ function statsOrdersPerMonth(cfg) {
 			var total = arr.reduce(function (s, p) { return s + p.v; }, 0);
 			var expanded = (expandedYear === y);
 			var show = expanded ? arr : arr.slice(0, 3);
-			var cols = show.map(function (p) {
-				return "<div class='opm-mcol'><div class='opm-mname'>" + STATS_MONTHS[p.m] + "</div><div class='opm-mval'>" + p.v + "</div></div>";
+			var cols = show.map(function (p, idx) {
+				var cls = (idx >= 3) ? 'opm-mcol opm-extra' : 'opm-mcol';
+				return "<div class='" + cls + "'><div class='opm-mname'>" + STATS_MONTHS[p.m] + "</div><div class='opm-mval'>" + p.v + "</div></div>";
 			}).join('');
 			var more = (!expanded && arr.length > 3) ? "<div class='opm-more'>&rsaquo;</div>" : "";
 			return "<div class='opm-ybox' data-ybox='" + y + "'>"

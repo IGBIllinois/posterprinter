@@ -12,38 +12,19 @@
 //
 ///////////////////////////////////////////////////////
 
-// Resolve the viewing year: an explicit ?year wins and is remembered for
-// the session, so the chosen year carries across the stats pages; otherwise
-// fall back to the remembered year, then the page default. Always clamped to
-// the page's selectable range so a carried-over year is never out of range.
+// Resolve the viewing year: an explicit ?year (from the selector or
+// prev/next) wins; otherwise the page default (current year / fiscal year).
+// Always clamped to the page's selectable range.
 function stats_year($session, $min_year, $max_year, $default)
 {
-	if (isset($_GET['year'])) {
-		$y = (int) $_GET['year'];
-		$session->set_session(array('stats_year' => $y));
-	}
-	elseif ($session->get_var('stats_year') !== null && $session->get_var('stats_year') !== '') {
-		$y = (int) $session->get_var('stats_year');
-	}
-	else {
-		$y = (int) $default;
-	}
+	$y = isset($_GET['year']) ? (int) $_GET['year'] : (int) $default;
 	return max((int) $min_year, min($y, (int) $max_year));
 }
 
 // Same idea for the month (monthly page only).
 function stats_month($session, $default)
 {
-	if (isset($_GET['month'])) {
-		$m = (int) $_GET['month'];
-		$session->set_session(array('stats_month' => $m));
-	}
-	elseif ($session->get_var('stats_month') !== null && $session->get_var('stats_month') !== '') {
-		$m = (int) $session->get_var('stats_month');
-	}
-	else {
-		$m = (int) $default;
-	}
+	$m = isset($_GET['month']) ? (int) $_GET['month'] : (int) $default;
 	return max(1, min($m, 12));
 }
 

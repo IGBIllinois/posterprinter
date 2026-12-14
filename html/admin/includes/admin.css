@@ -141,8 +141,9 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
-	min-height: 2.75rem;
+	min-height: 5.5rem;
 	align-items: flex-start;
+	justify-content: center;
 }
 .admin-content .opm-empty { color: #6c757d; font-size: 0.85rem; align-self: center; }
 .admin-content .opm-ybox {
@@ -160,6 +161,8 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 .admin-content .opm-mname { font-size: 0.78rem; color: #000; }
 .admin-content .opm-mval { font-size: 0.85rem; font-weight: 500; color: #000; }
 .admin-content .opm-more { align-self: center; font-size: 1.1rem; font-weight: 600; color: #0a58ca; margin-left: 2px; }
+@keyframes opmGrow { from { opacity: 0; transform: scaleX(0.4); } to { opacity: 1; transform: none; } }
+.admin-content .opm-extra { animation: opmGrow 0.28s ease; transform-origin: center; }
 .admin-content .opm-chartwrap { margin: 0 auto; width: 100%; }
 .admin-content .opm-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 0.8rem; color: #6c757d; justify-content: center; }
 .admin-content .opm-legend-item { display: flex; align-items: center; gap: 4px; }
