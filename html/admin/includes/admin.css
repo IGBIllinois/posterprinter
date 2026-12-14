@@ -173,3 +173,11 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 .admin-content .opm-pop-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .admin-content .opm-year { padding: 3px 10px; border-radius: 999px; border: 1px solid #ced4da; background: #fff; font-size: 0.8rem; cursor: pointer; }
 .admin-content .opm-pop-note { font-size: 0.72rem; color: #adb5bd; margin-top: 8px; }
+
+/* ---- Drill-down modal (Monthly Averages) ------------------------------- */
+.admin-content .mam-modal { position: fixed; inset: 0; z-index: 1050; display: none; align-items: center; justify-content: center; }
+.admin-content .mam-modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
+.admin-content .mam-modal-box { position: relative; background: #fff; border-radius: 0.75rem; padding: 16px 18px; width: min(90vw, 640px); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.admin-content .mam-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 500; }
+.admin-content .mam-modal-close { border: none; background: transparent; font-size: 1.4rem; line-height: 1; cursor: pointer; color: #6c757d; }
+.admin-content .mam-modal-chart { position: relative; height: 360px; }
