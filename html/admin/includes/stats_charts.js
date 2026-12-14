@@ -3,10 +3,13 @@
  * statsOrdersPerMonth(cfg) builds the Orders Per Month tool:
  *   - grouped bars per selected year (bars ascending L->R within a month)
  *   - colors assigned chronologically: newest selected year -> COLORS[0]
- *   - a "Years" popover over the side table (no page dim) to pick years
- *   - click a bar to select it (highlighted perimeter) and tally it in the
- *     side table with a running sum; click again to deselect
+ *   - a "Years" popover to compare up to 15 years
+ *   - click a bar to select it (highlighted perimeter); selections appear in
+ *     a horizontal panel above the graph as one light-blue box per year
+ *     (year + total at top, up to 3 months shown; click a box to expand/
+ *     collapse the rest). Click a bar again to deselect.
  *   - "Reset" returns to the page default (a single year)
+ *   - graph width steps up per group of 3 selected years
  *
  * cfg: { endpoint, defaultYears: [int], maxYears }
  */
@@ -20,22 +23,25 @@ var STATS_COLORS = [
 ];
 var STATS_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var STATS_SELECT_BORDER = '#212529';
+var STATS_WIDTHS = { 1: '60%', 2: '74%', 3: '85%', 4: '93%', 5: '100%' };
 
 function statsOrdersPerMonth(cfg) {
 	var maxYears = cfg.maxYears || STATS_COLORS.length;
 	var defaults = (cfg.defaultYears || []).slice();
-	var selYears = defaults.slice();         // years shown as bar series
-	var available = [];                      // filled from the endpoint
-	var seriesData = {};                     // { year: [12 counts] }
-	var picked = {};                         // "year-month" -> {y,m,v}
+	var selYears = defaults.slice();
+	var available = [];
+	var seriesData = {};
+	var picked = {};          // "year-month" -> {y,m,v}
+	var expandedYear = null;  // which year box is expanded
 	var chart = null;
 
-	var elChart   = document.getElementById('opmChart');
-	var elLegend  = document.getElementById('opmLegend');
-	var elTally   = document.getElementById('opmTally');
-	var elPick    = document.getElementById('opmPick');
-	var elReset   = document.getElementById('opmReset');
-	var elPopover = document.getElementById('opmPopover');
+	var elChart     = document.getElementById('opmChart');
+	var elChartwrap = document.getElementById('opmChartwrap');
+	var elLegend    = document.getElementById('opmLegend');
+	var elPanel     = document.getElementById('opmPanel');
+	var elPick      = document.getElementById('opmPick');
+	var elReset     = document.getElementById('opmReset');
+	var elPopover   = document.getElementById('opmPopover');
 	if (!elChart) { return; }
 
 	function desc() { return selYears.slice().sort(function (a, b) { return b - a; }); }
@@ -46,10 +52,7 @@ function statsOrdersPerMonth(cfg) {
 		var url = cfg.endpoint + '?metric=orders_by_month&years=' + encodeURIComponent(selYears.join(','));
 		return fetch(url, { credentials: 'same-origin' })
 			.then(function (r) { return r.json(); })
-			.then(function (j) {
-				available = j.available || [];
-				seriesData = j.data || {};
-			});
+			.then(function (j) { available = j.available || []; seriesData = j.data || {}; });
 	}
 
 	function borderWidths(y) {
@@ -65,9 +68,15 @@ function statsOrdersPerMonth(cfg) {
 				borderColor: STATS_SELECT_BORDER,
 				borderWidth: borderWidths(y),
 				borderRadius: 3,
-				maxBarThickness: 26
+				maxBarThickness: 40
 			};
 		});
+	}
+
+	function setWidth() {
+		if (!elChartwrap) { return; }
+		var g = Math.ceil(selYears.length / 3);
+		elChartwrap.style.maxWidth = STATS_WIDTHS[g] || '100%';
 	}
 
 	function drawLegend() {
@@ -76,19 +85,26 @@ function statsOrdersPerMonth(cfg) {
 		}).join('');
 	}
 
-	function drawTally() {
-		var keys = Object.keys(picked);
-		if (!keys.length) { elTally.innerHTML = "Click bars to tally them."; return; }
-		var sum = 0;
-		var rows = keys.sort().map(function (k) {
-			var p = picked[k]; sum += p.v;
-			return "<div class='opm-row'><span>" + STATS_MONTHS[p.m] + " " + p.y + "</span><span class='opm-val'>" + p.v + "</span></div>";
-		});
-		elTally.innerHTML = rows.join('') +
-			"<div class='opm-row opm-sum'><span>Sum</span><span>" + sum + "</span></div>";
+	function drawPanel() {
+		var byYear = {};
+		Object.keys(picked).forEach(function (k) { var p = picked[k]; (byYear[p.y] = byYear[p.y] || []).push(p); });
+		var years = Object.keys(byYear).map(Number).sort(function (a, b) { return b - a; });
+		if (!years.length) { elPanel.innerHTML = "<span class='opm-empty'>Click bars to tally them.</span>"; return; }
+		elPanel.innerHTML = years.map(function (y) {
+			var arr = byYear[y].slice().sort(function (a, b) { return a.m - b.m; });
+			var total = arr.reduce(function (s, p) { return s + p.v; }, 0);
+			var expanded = (expandedYear === y);
+			var show = expanded ? arr : arr.slice(0, 3);
+			var rows = show.map(function (p) {
+				return "<div class='opm-ybox-row'><span>" + STATS_MONTHS[p.m] + "</span><span>" + p.v + "</span></div>";
+			}).join('');
+			var more = (!expanded && arr.length > 3) ? "<div class='opm-ybox-more'>+" + (arr.length - 3) + " more</div>" : "";
+			return "<div class='opm-ybox' data-ybox='" + y + "'><div class='opm-ybox-head'><span>" + y + "</span><span>" + total + " orders</span></div>" + rows + more + "</div>";
+		}).join('');
 	}
 
 	function render() {
+		setWidth();
 		drawLegend();
 		if (chart) { chart.destroy(); }
 		chart = new Chart(elChart, {
@@ -111,11 +127,11 @@ function statsOrdersPerMonth(cfg) {
 					else { picked[k] = { y: y, m: m, v: (seriesData[y] || [])[m] || 0 }; }
 					chart.data.datasets.forEach(function (ds) { ds.borderWidth = borderWidths(+ds.label); });
 					chart.update();
-					drawTally();
+					drawPanel();
 				}
 			}
 		});
-		drawTally();
+		drawPanel();
 	}
 
 	function drawPopover() {
@@ -128,6 +144,15 @@ function statsOrdersPerMonth(cfg) {
 			"</div><div class='opm-pop-note'>Up to " + maxYears + " years. Newest year gets the first color.</div>";
 	}
 
+	if (elPanel) {
+		elPanel.addEventListener('click', function (e) {
+			var b = e.target.closest('[data-ybox]');
+			if (!b) { return; }
+			var y = +b.dataset.ybox;
+			expandedYear = (expandedYear === y) ? null : y;
+			drawPanel();
+		});
+	}
 	if (elPick) {
 		elPick.addEventListener('click', function () {
 			if (elPopover.style.display === 'block') { elPopover.style.display = 'none'; return; }
@@ -143,8 +168,8 @@ function statsOrdersPerMonth(cfg) {
 			var i = selYears.indexOf(y);
 			if (i > -1) { if (selYears.length > 1) { selYears.splice(i, 1); } }
 			else { if (selYears.length < maxYears) { selYears.push(y); } }
-			// drop tally entries for years no longer shown
 			Object.keys(picked).forEach(function (k) { if (selYears.indexOf(picked[k].y) === -1) { delete picked[k]; } });
+			if (expandedYear !== null && selYears.indexOf(expandedYear) === -1) { expandedYear = null; }
 			fetchData().then(function () { drawPopover(); render(); });
 		});
 	}
@@ -152,11 +177,11 @@ function statsOrdersPerMonth(cfg) {
 		elReset.addEventListener('click', function () {
 			selYears = defaults.slice();
 			picked = {};
+			expandedYear = null;
 			if (elPopover) { elPopover.style.display = 'none'; }
 			fetchData().then(render);
 		});
 	}
-	// close the popover when clicking elsewhere
 	document.addEventListener('click', function (e) {
 		if (!elPopover || elPopover.style.display !== 'block') { return; }
 		if (e.target.closest('#opmPopover') || e.target.closest('#opmPick')) { return; }

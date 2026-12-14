@@ -40,33 +40,28 @@ $metrics = array(
 	array('label' => 'Total orders', 'value' => $stats->orders()),
 );
 
-// Interactive bar tool (Chart.js). Click bars to tally; "Years" compares
-// multiple years as grouped bars.
-$chart_html = "<div class='opm-wrap'>
-	<div class='opm-main'>
-		<div id='opmLegend' class='opm-legend'></div>
-		<div class='opm-canvas'><canvas id='opmChart' role='img' aria-label='Orders per month by year'></canvas></div>
-	</div>
-	<div class='opm-side'>
-		<div class='opm-side-head'>
-			<strong>Selected</strong>
-			<span class='opm-side-btns'>
-				<button type='button' id='opmPick' class='btn btn-outline-secondary btn-sm'>Years</button>
-				<button type='button' id='opmReset' class='btn btn-outline-secondary btn-sm'>Reset</button>
-			</span>
-		</div>
-		<div id='opmTally' class='opm-tally'>Click bars to tally them.</div>
-		<div id='opmPopover' class='opm-popover'></div>
-	</div>
-</div>";
+// Years / Reset live in the chart-card head; the year popover anchors here.
+$chart_select = "<div class='opm-tools'>"
+	. "<button type='button' id='opmPick' class='btn btn-outline-secondary btn-sm'>Years</button>"
+	. "<button type='button' id='opmReset' class='btn btn-outline-secondary btn-sm'>Reset</button>"
+	. "<div id='opmPopover' class='opm-popover'></div>"
+	. "</div>";
+
+// Horizontal tally panel above the graph, then the (width-scaling) chart.
+$chart_html = "<div id='opmPanel' class='opm-panel'><span class='opm-empty'>Click bars to tally them.</span></div>"
+	. "<div id='opmChartwrap' class='opm-chartwrap'>"
+	. "<div id='opmLegend' class='opm-legend'></div>"
+	. "<div class='opm-canvas'><canvas id='opmChart' role='img' aria-label='Orders per month by year'></canvas></div>"
+	. "</div>";
 
 render_stats_dashboard(array(
-	'title'       => 'Orders Per Month',
-	'period'      => (string) $year,
-	'controls'    => $controls,
-	'metrics'     => $metrics,
-	'chart_title' => 'Orders per month',
-	'chart_html'  => $chart_html,
+	'title'        => 'Orders Per Month',
+	'period'       => (string) $year,
+	'controls'     => $controls,
+	'metrics'      => $metrics,
+	'chart_title'  => 'Orders per month',
+	'chart_select' => $chart_select,
+	'chart_html'   => $chart_html,
 ));
 ?>
 <script src="includes/chart.umd.js"></script>
