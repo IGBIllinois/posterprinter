@@ -31,7 +31,7 @@ function csrf_check($session)
     $sent = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
     $have = (string) $session->get_var('csrf_token');
     if ($have === '' || !is_string($sent) || !hash_equals($have, $sent)) {
-        http_response_code(400);
-        exit('Invalid or missing security token. Please go back, reload the page, and try again.');
+        header('Location: login.php?expired=1');
+        exit;
     }
 }
