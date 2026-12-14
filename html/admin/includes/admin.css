@@ -53,7 +53,7 @@
 /* ---- Server-rendered stat graphs (JpGraph) ----------------------------- */
 /* Keep them responsive and at a sensible size until charts move to Chart.js. */
 .admin-content img[src*="graph.php"] {
-	max-width: min(100%, 720px);
+	max-width: min(100%, 900px);
 	height: auto;
 	display: block;
 	margin: 1rem auto;
