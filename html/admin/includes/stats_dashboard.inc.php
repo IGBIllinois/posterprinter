@@ -88,7 +88,7 @@ function render_stats_dashboard(array $o)
 		foreach ($metrics as $m) {
 			echo "	<div class='stat-tile'>"
 				. "<div class='stat-tile-label'>" . $h($m['label']) . "</div>"
-				. "<div class='stat-tile-value'>" . $h($m['value']) . "</div>"
+				. "<div class='stat-tile-value'" . (isset($m['id']) ? " id='" . $h($m['id']) . "'" : "") . ">" . $h($m['value']) . "</div>"
 				. "</div>\n";
 		}
 		echo "</div>\n";

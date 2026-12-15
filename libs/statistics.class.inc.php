@@ -157,6 +157,18 @@ class statistics {
 		$result = $this->db->query($sql,$parameters);
 		return $this->get_month_array($result,"month","count");
 	}
+	public function salesPerMonth($year) {
+		$sql = "SELECT MONTH(orders_timeCreated) as month,SUM(orders_totalCost) AS sales ";
+		$sql .= "FROM orders ";
+		$sql .= "WHERE YEAR(orders_timeCreated)=:year ";
+		$sql .= "AND orders.orders_status='Completed' ";
+		$sql .= "GROUP BY MONTH(orders_timeCreated)";
+		$parameters = array(
+			':year'=>$year
+		);
+		$result = $this->db->query($sql,$parameters);
+		return $this->get_month_array($result,"month","sales");
+	}
 	public function avgOrdersPerMonth() {
 		$sql = "SELECT MONTH(a.timeCreated) as month, MONTHNAME(a.timeCreated) as month_name, AVG(a.count) as avg FROM ( ";
 		$sql .= "SELECT orders_timeCreated as timeCreated,COUNT(1) AS count ";

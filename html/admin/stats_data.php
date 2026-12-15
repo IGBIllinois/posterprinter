@@ -4,12 +4,17 @@
 //  stats_data.php
 //
 //  JSON data endpoint for the interactive statistics charts.
-//  Admin-only (session.inc.php enforces login). Returns the same
-//  figures the stats pages already show, as JSON, so the charts can
-//  be drawn and filtered client-side.
+//  Admin-only (session.inc.php enforces login).
 //
-//  ?metric=orders_by_month&years=2024,2025  -> { available:[...], data:{ "2024":[12], "2025":[12] } }
-//  ?metric=monthly_avg                      -> { available:[...], avg:[12] }
+//  ?metric=orders_by_month&years=2024,2025[&store=1]
+//     -> { available, data:{year:[12 counts]}, sales:{year:[12 $]},
+//          totals:{year:{orders,sales}} }
+//  ?metric=monthly_avg[&store=1]
+//     -> { available, avg:[12], alltime:{orders,sales} }
+//
+//  store=1 remembers the combined Orders-Per-Month view in the session:
+//  one year -> stats_year (shared, single); many -> opm_mode=csv; the
+//  average metric -> opm_mode=avg.
 //
 ///////////////////////////////////////////////////////
 
@@ -30,35 +35,56 @@ switch ($metric) {
 		if (isset($_GET['years']) && $_GET['years'] !== '') {
 			foreach (explode(',', $_GET['years']) as $y) {
 				$y = (int) $y;
-				if ($y >= $min_year && $y <= $max_year) {
-					$years[$y] = true; // dedupe
+				if ($y >= $min_year && $y <= $max_year && !in_array($y, $years, true)) {
+					$years[] = $y;
 				}
 			}
 		}
 		if (!$years) {
-			$years[$max_year] = true;
+			$years[] = $max_year;
 		}
-		$out = array();
-		foreach (array_keys($years) as $y) {
-			$stats = new statistics($db, '', '');
-			$rows = $stats->ordersPerMonth($y); // 12 rows: {month_name, count}
+
+		$data = array();
+		$sales = array();
+		$totals = array();
+		foreach ($years as $y) {
+			$s = new statistics($db, '', '');
 			$counts = array();
-			foreach ($rows as $r) {
-				$counts[] = (int) $r['count'];
-			}
-			$out[(string) $y] = $counts;
+			foreach ($s->ordersPerMonth($y) as $r) { $counts[] = (int) $r['count']; }
+			$msales = array();
+			foreach ($s->salesPerMonth($y) as $r) { $msales[] = round((float) $r['sales'], 2); }
+			$data[(string) $y] = $counts;
+			$sales[(string) $y] = $msales;
+
+			$ys = new statistics($db, $y . '/01/01', $y . '/12/31');
+			$totals[(string) $y] = array('orders' => (int) $ys->orders(), 'sales' => round((float) $ys->cost(), 2));
 		}
-		echo json_encode(array('available' => $available, 'data' => $out));
+
+		if (isset($_GET['store'])) {
+			if (count($years) === 1) {
+				$session->set_session(array('stats_year' => (int) $years[0], 'opm_mode' => ''));
+			}
+			elseif (count($years) > 1) {
+				$session->set_session(array('opm_mode' => implode(',', $years)));
+			}
+		}
+
+		echo json_encode(array('available' => $available, 'data' => $data, 'sales' => $sales, 'totals' => $totals));
 		break;
 
 	case 'monthly_avg':
-		$stats = new statistics($db, '', '');
-		$rows = $stats->avgOrdersPerMonth(); // 12 rows: {month_name, avg}
+		$s = new statistics($db, '', '');
 		$avg = array();
-		foreach ($rows as $r) {
-			$avg[] = round((float) $r['avg'], 1);
+		foreach ($s->avgOrdersPerMonth() as $r) { $avg[] = round((float) $r['avg'], 1); }
+
+		$all = new statistics($db, $min_year . '/01/01', $max_year . '/12/31');
+		$alltime = array('orders' => (int) $all->orders(), 'sales' => round((float) $all->cost(), 2));
+
+		if (isset($_GET['store'])) {
+			$session->set_session(array('opm_mode' => 'avg'));
 		}
-		echo json_encode(array('available' => $available, 'avg' => $avg));
+
+		echo json_encode(array('available' => $available, 'avg' => $avg, 'alltime' => $alltime));
 		break;
 
 	default:

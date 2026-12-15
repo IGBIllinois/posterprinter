@@ -181,3 +181,6 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 .admin-content .mam-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 500; }
 .admin-content .mam-modal-close { border: none; background: transparent; font-size: 1.4rem; line-height: 1; cursor: pointer; color: #6c757d; }
 .admin-content .mam-modal-chart { position: relative; height: 640px; }
+
+.admin-content .stats-dimmed { opacity: 0.45; pointer-events: none; }
+.admin-content .opm-ybox-money { font-size: 0.8rem; font-weight: 500; color: #000; margin-bottom: 6px; }

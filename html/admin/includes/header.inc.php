@@ -47,7 +47,6 @@
 			'stats_yearly.php'         => 'Yearly Statistics',
 			'stats_fiscal.php'         => 'Fiscal Statistics',
 			'stats_OrdersPerMonth.php' => 'Orders Per Month',
-			'stats_avg.php'            => 'Monthly Averages',
 			'log.php'                  => 'View Log',
 		];
 		$current_page = basename($_SERVER['PHP_SELF']);
