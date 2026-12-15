@@ -38,6 +38,7 @@ function statsOrdersCombined(cfg) {
 	var allSales = {};    // year -> [12 sales]
 	var totalsMap = {};   // year -> {orders, sales}
 	var avg = [];
+	var avgSales = [];
 	var alltime = { orders: 0, sales: 0 };
 	var picked = {};
 	var expandedYear = null;
@@ -69,7 +70,7 @@ function statsOrdersCombined(cfg) {
 	function fetchAvg(store) {
 		return fetch(cfg.endpoint + '?metric=monthly_avg' + (store ? '&store=1' : ''), { credentials: 'same-origin' })
 			.then(function (r) { return r.json(); })
-			.then(function (j) { avg = j.avg || []; available = j.available || []; alltime = j.alltime || { orders: 0, sales: 0 }; })
+			.then(function (j) { avg = j.avg || []; avgSales = j.avgSales || []; available = j.available || []; alltime = j.alltime || { orders: 0, sales: 0 }; })
 			.then(function () {
 				return fetch(cfg.endpoint + '?metric=orders_by_month&years=' + encodeURIComponent(available.join(',')), { credentials: 'same-origin' })
 					.then(function (r) { return r.json(); }).then(function (j) { var k; for (k in j.data) { allData[k] = j.data[k]; } });
@@ -168,7 +169,15 @@ function statsOrdersCombined(cfg) {
 				responsive: true, maintainAspectRatio: false,
 				plugins: { legend: { display: false },
 					tooltip: { bodyFont: { size: STATS_FONT }, titleFont: { size: STATS_FONT },
-						callbacks: { title: function (items) { return (mode === 'avg') ? STATS_MONTHS[items[0].dataIndex] : STATS_MONTHS[items[0].dataIndex] + ' ' + items[0].dataset.label; } } } },
+						callbacks: {
+							title: function (items) { return (mode === 'avg') ? STATS_MONTHS[items[0].dataIndex] : STATS_MONTHS[items[0].dataIndex] + ' ' + items[0].dataset.label; },
+							label: function (ctx) {
+								var m = ctx.dataIndex;
+								if (mode === 'avg') { return [ctx.parsed.y + ' avg orders', 'Avg sales: ' + usd((avgSales[m] != null) ? avgSales[m] : 0)]; }
+								var yy = +ctx.dataset.label;
+								return [ctx.parsed.y + ' orders', 'Sales: ' + usd((allSales[yy] || [])[m] || 0)];
+							}
+						} } },
 				scales: { x: { grid: { display: false }, ticks: { font: { size: STATS_FONT } } }, y: { beginAtZero: true, ticks: yTicks } },
 				onClick: function (e, els) {
 					if (!els.length) { return; }

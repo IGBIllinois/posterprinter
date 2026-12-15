@@ -76,6 +76,8 @@ switch ($metric) {
 		$s = new statistics($db, '', '');
 		$avg = array();
 		foreach ($s->avgOrdersPerMonth() as $r) { $avg[] = round((float) $r['avg'], 1); }
+		$avgSales = array();
+		foreach ($s->avgSalesPerMonth() as $r) { $avgSales[] = round((float) $r['avg'], 2); }
 
 		$all = new statistics($db, $min_year . '/01/01', $max_year . '/12/31');
 		$alltime = array('orders' => (int) $all->orders(), 'sales' => round((float) $all->cost(), 2));
@@ -84,7 +86,7 @@ switch ($metric) {
 			$session->set_session(array('opm_mode' => 'avg'));
 		}
 
-		echo json_encode(array('available' => $available, 'avg' => $avg, 'alltime' => $alltime));
+		echo json_encode(array('available' => $available, 'avg' => $avg, 'avgSales' => $avgSales, 'alltime' => $alltime));
 		break;
 
 	case 'breakdown':

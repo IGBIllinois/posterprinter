@@ -181,6 +181,17 @@ class statistics {
 		$result = $this->db->query($sql);
 		return $this->get_month_array($result,"month","avg");
 	}
+	public function avgSalesPerMonth() {
+		$sql = "SELECT MONTH(a.timeCreated) as month, MONTHNAME(a.timeCreated) as month_name, AVG(a.sales) as avg FROM ( ";
+		$sql .= "SELECT orders_timeCreated as timeCreated,SUM(orders_totalCost) AS sales ";
+		$sql .= "FROM orders ";
+		$sql .= "WHERE ";
+		$sql .= "orders.orders_status='Completed' ";
+		$sql .= "GROUP BY MONTH(orders_timeCreated),YEAR(orders_timeCreated)) a ";
+		$sql .= "GROUP BY month ORDER BY month ASC";
+		$result = $this->db->query($sql);
+		return $this->get_month_array($result,"month","avg");
+	}
 	
 	public function percentRushOrder() {
 		$sql = "SELECT rushOrder.rushOrder_name,COUNT(1) AS count ";
