@@ -173,6 +173,7 @@ function statsOrdersPerMonth(cfg) {
 	}
 	if (elPopover) {
 		elPopover.addEventListener('click', function (e) {
+			e.stopPropagation();
 			var b = e.target.closest('button[data-y]');
 			if (!b) { return; }
 			var y = +b.dataset.y;
@@ -186,11 +187,7 @@ function statsOrdersPerMonth(cfg) {
 	}
 	if (elReset) {
 		elReset.addEventListener('click', function () {
-			selYears = defaults.slice();
-			picked = {};
-			expandedYear = null;
-			if (elPopover) { elPopover.style.display = 'none'; }
-			fetchData().then(render);
+			window.location.href = window.location.pathname + '?reset=1';
 		});
 	}
 	document.addEventListener('click', function (e) {
@@ -362,6 +359,7 @@ function statsMonthlyAverages(cfg) {
 	}
 	if (elPopover) {
 		elPopover.addEventListener('click', function (e) {
+			e.stopPropagation();
 			var b = e.target.closest('button[data-y]');
 			if (!b) { return; }
 			var y = +b.dataset.y;
@@ -375,9 +373,7 @@ function statsMonthlyAverages(cfg) {
 	}
 	if (elReset) {
 		elReset.addEventListener('click', function () {
-			compareYears = []; picked = {}; expandedYear = null;
-			if (elPopover) { elPopover.style.display = 'none'; }
-			render();
+			window.location.href = window.location.pathname + '?reset=1';
 		});
 	}
 	document.addEventListener('click', function (e) {

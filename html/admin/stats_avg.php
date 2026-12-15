@@ -6,8 +6,8 @@ require_once 'includes/stats_dashboard.inc.php';
 
 // Years / Reset live in the chart-card head; the year popover anchors here.
 $chart_select = "<div class='opm-tools'>"
-	. "<button type='button' id='mamPick' class='btn btn-outline-secondary btn-sm'>Years</button>"
-	. "<button type='button' id='mamReset' class='btn btn-outline-secondary btn-sm'>Reset</button>"
+	. "<button type='button' id='mamPick' class='btn btn-warning'>Years</button>"
+	. "<button type='button' id='mamReset' class='btn btn-danger'>Reset</button>"
 	. "<div id='mamPopover' class='opm-popover'></div>"
 	. "</div>";
 

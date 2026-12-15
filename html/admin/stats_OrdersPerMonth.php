@@ -42,8 +42,8 @@ $metrics = array(
 
 // Years / Reset live in the chart-card head; the year popover anchors here.
 $chart_select = "<div class='opm-tools'>"
-	. "<button type='button' id='opmPick' class='btn btn-outline-secondary btn-sm'>Years</button>"
-	. "<button type='button' id='opmReset' class='btn btn-outline-secondary btn-sm'>Reset</button>"
+	. "<button type='button' id='opmPick' class='btn btn-warning'>Years</button>"
+	. "<button type='button' id='opmReset' class='btn btn-danger'>Reset</button>"
 	. "<div id='opmPopover' class='opm-popover'></div>"
 	. "</div>";
 
