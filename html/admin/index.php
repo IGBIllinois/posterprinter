@@ -77,11 +77,11 @@ else {
 		$cur = (string) $order["orders_status"];
 		$orders_html .= ($order["rushOrder_name"] == "Yes") ? "<tr class='table-danger'>" : "<tr>";
 		$orders_html .= "<td><a href='order.php?order_id=" . $oid . "'>" . $oid . "</a></td>";
-		$orders_html .= "<td>" . $h($order["pickup"]) . "</td>";
-		$orders_html .= "<td>" . $h($order["orders_timeCreated"]) . "</td>";
+		$orders_html .= "<td>" . $h(functions::pretty_datetime($order["pickup"], false)) . "</td>";
+		$orders_html .= "<td>" . $h(functions::pretty_datetime($order["orders_timeCreated"], true)) . "</td>";
 		$log_meta = order::parse_log($order["orders_comments"]);
 		$status_updated = ($log_meta['su'] !== '') ? $log_meta['su'] : $order["orders_timeCreated"];
-		$orders_html .= "<td>" . $h($status_updated) . "</td>";
+		$orders_html .= "<td>" . $h(functions::pretty_datetime($status_updated, true)) . "</td>";
 		$orders_html .= "<td>" . $h($order["orders_email"]) . "</td>";
 		$orders_html .= "<td>$" . $h($order["orders_totalCost"]) . "</td>";
 		$orders_html .= "<td>" . $h($order["paperTypes_name"]) . "</td>";

@@ -277,6 +277,21 @@ class functions {
 
 
 	}
+
+	// pretty_datetime($value, $with_time)
+	// Formats a date or datetime in the same readable style as the order
+	// "Ready by" line (e.g. "8:51 PM on Mon, Dec 15, 2026"), dropping seconds.
+	// A year is kept so historical records are never ambiguous. With
+	// $with_time = false only the date part is shown ("Mon, Dec 15, 2026").
+	// Returns '' for empty/zero values and the input unchanged if unparseable.
+	public static function pretty_datetime($value, $with_time = true) {
+		$value = trim((string) $value);
+		if ($value === '' || $value === '0000-00-00 00:00:00' || $value === '0000-00-00') { return ''; }
+		$ts = strtotime($value);
+		if ($ts === false) { return $value; }
+		if ($with_time) { return date('g:i A', $ts) . ' on ' . date('D, M j, Y', $ts); }
+		return date('D, M j, Y', $ts);
+	}
 }
 
 

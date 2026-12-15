@@ -71,7 +71,7 @@ require_once 'includes/header.inc.php';
 <div class='row'>
 <table class='table table-bordered table-sm'>
 <tr><td>Order Number</td><td><?php echo $e($order->get_order_id()); ?></td></tr>
-<tr><td>Submission Time</td><td><?php echo $e($order->get_time_created()); ?></td></tr>
+<tr><td>Submission Time</td><td><?php echo $e(functions::pretty_datetime($order->get_time_created(), true)); ?></td></tr>
 <?php if ($readyBy !== '') { ?><tr><td>Ready By</td><td><?php echo $e($readyBy); ?></td></tr><?php } ?>
 <tr><td>Full Name</td><td><?php echo $e($order->get_name()); ?></td></tr>
 <tr><td>Email</td><td><?php echo $e($order->get_email()); ?></td></tr>

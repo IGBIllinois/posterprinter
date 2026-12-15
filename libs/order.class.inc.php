@@ -155,10 +155,10 @@ class order {
 			}
 			$this->status = $status;
 
-			$now = date('Y-m-d H:i:s');
+			$now = date('Y-m-d H:i');
 			$log = self::parse_log($this->comments);
 			$entries = $log['e'];
-			$note = trim((string) $comment);
+			$note = self::clean_comment($comment);
 			if ($old === $status) {
 				// No real change: only keep a note if the admin wrote one.
 				if ($note !== '') {
@@ -182,11 +182,11 @@ class order {
 	// Appends an admin note to the per-order log. Does not change the status or
 	// the "last status update" time. Returns false on empty text.
 	public function add_comment($text, $admin) {
-		$text = trim((string) $text);
+		$text = self::clean_comment($text);
 		if ($text === '') { return false; }
 		$log = self::parse_log($this->comments);
 		$entries = $log['e'];
-		$entries[] = array('t'=>date('Y-m-d H:i:s'),'u'=>(string)$admin,'k'=>'note','c'=>$text);
+		$entries[] = array('t'=>date('Y-m-d H:i'),'u'=>(string)$admin,'k'=>'note','c'=>$text);
 		$su = ($log['su'] !== '') ? $log['su'] : $this->time_created;
 		$this->write_log($su, $entries);
 		return true;
@@ -203,6 +203,17 @@ class order {
 	public function get_status_updated() {
 		$log = self::parse_log($this->comments);
 		return ($log['su'] !== '') ? $log['su'] : $this->time_created;
+	}
+
+	// Normalize an admin-entered comment: collapse runs of spaces/tabs, drop
+	// blank lines (2+ newlines -> 1) and surrounding whitespace. Keeps single
+	// line breaks. Output is still escaped on display; this is for tidiness.
+	private static function clean_comment($text) {
+		$text = str_replace(array("\r\n", "\r"), "\n", (string) $text);
+		$text = preg_replace('/[ \t]+/', ' ', $text);
+		$text = preg_replace('/ *\n */', "\n", $text);
+		$text = preg_replace('/\n{2,}/', "\n", $text);
+		return trim($text);
 	}
 
 	// Strip the log block so only the customer's own text is returned.
