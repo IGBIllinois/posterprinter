@@ -216,3 +216,9 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
  * it centered in its cell (the Poster Tube column cell is .text-center). */
 .admin-content input.form-check-input { width: 1.1em; height: 1.1em; margin-top: 0; vertical-align: -0.15em; cursor: pointer; }
 .admin-content th input.form-check-input { margin-left: 0.4rem; vertical-align: middle; }
+
+/* ---- Service Options --------------------------------------------------- */
+.admin-content .svc-card { margin-bottom: 1.25rem; }
+.admin-content .svc-prices { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.admin-content .svc-price { flex: 1 1 14rem; max-width: 22rem; }
+.admin-content .svc-price .form-label { font-weight: 500; margin-bottom: 0.35rem; }
