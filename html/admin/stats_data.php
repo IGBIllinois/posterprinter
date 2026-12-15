@@ -107,6 +107,20 @@ switch ($metric) {
 		echo json_encode(array('items' => $items, 'unit' => $unit));
 		break;
 
+	case 'summary':
+		$start = isset($_GET['start_date']) ? $_GET['start_date'] : '';
+		$end   = isset($_GET['end_date']) ? $_GET['end_date'] : '';
+		$s = new statistics($db, $start, $end);
+		echo json_encode(array('tiles' => array(
+			'sales'   => '$' . $s->pretty_cost(),
+			'orders'  => (int) $s->orders(),
+			'avgCost' => '$' . $s->averagePosterCost(),
+			'inches'  => $s->pretty_totalInches() . '"',
+			'rush'    => $s->percentRushOrder() . '%',
+			'tube'    => $s->percentPosterTube() . '%',
+		)));
+		break;
+
 	default:
 		http_response_code(400);
 		echo json_encode(array('error' => 'unknown metric'));

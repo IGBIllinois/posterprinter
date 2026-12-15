@@ -43,9 +43,7 @@
 			'paperTypes.php'           => 'Paper Types',
 			'finishOptions.php'        => 'Finish Options',
 			'otherOptions.php'         => 'Other Options',
-			'stats_monthly.php'        => 'Monthly Statistics',
-			'stats_yearly.php'         => 'Yearly Statistics',
-			'stats_fiscal.php'         => 'Fiscal Statistics',
+			'stats.php'                => 'Statistics',
 			'stats_OrdersPerMonth.php' => 'Order Trends',
 			'log.php'                  => 'View Log',
 		];
