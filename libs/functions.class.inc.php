@@ -87,9 +87,11 @@ class functions {
 	//returns array of all the current orders.
 	public static function getCurrentOrders($db) {
 
-        	$sql = "SELECT orders.*, rushOrder.* ";
+        	$sql = "SELECT orders.*, rushOrder.*, paperTypes.paperTypes_name, posterTube.posterTube_name ";
 	        $sql .= "FROM orders ";
         	$sql .= "LEFT JOIN rushOrder ON orders.orders_rushOrderId=rushOrder.rushOrder_id ";
+        	$sql .= "LEFT JOIN paperTypes ON orders.orders_paperTypesId=paperTypes.paperTypes_id ";
+        	$sql .= "LEFT JOIN posterTube ON orders.orders_posterTubeId=posterTube.posterTube_id ";
 	        $sql .= "WHERE NOT (orders.orders_status='Completed' OR orders.orders_status='Cancel') ";
         	$sql .= "ORDER BY orders_id ASC";
 	        return $db->query($sql);

@@ -205,8 +205,7 @@ function statsOrdersCombined(cfg) {
 			return "<button type='button' data-y='" + y + "' class='opm-year" + (on ? " on" : "") + "'" +
 				(on ? " style='background:" + colorFor(y) + ";border-color:" + colorFor(y) + ";color:#fff'" : "") + ">" + y + "</button>";
 		}).join('');
-		elPopover.innerHTML = "<div class='opm-pop-head'>Compare years</div><div class='opm-pop-list'>" + avgChip + items +
-			"</div><div class='opm-pop-note'>Up to " + maxYears + " years, or the all-time average. Newest year gets the first color.</div>";
+		elPopover.innerHTML = "<div class='opm-pop-head'>Compare years</div><div class='opm-pop-list'>" + avgChip + items + "</div>";
 	}
 
 	if (elPanel) {
@@ -332,6 +331,28 @@ function statsCombinedStatistics(cfg) {
 	};
 	var selected = init.selected || 'monthly';
 	var charts = {};
+	var monthlyData = {};
+
+	function yearHasData(y) { var d = monthlyData[y]; if (!d) { return false; } for (var i = 0; i < 12; i++) { if (d[i] > 0) { return true; } } return false; }
+	function monthHasData(y, m) { var d = monthlyData[y]; return !!(d && d[m - 1] > 0); }
+	function fiscalHasData(y) { var a = monthlyData[y - 1], b = monthlyData[y], s = 0, i; if (a) { for (i = 6; i < 12; i++) { s += a[i]; } } if (b) { for (i = 0; i < 6; i++) { s += b[i]; } } return s > 0; }
+	function fetchAvailability() { var ys = []; for (var y = maxYear; y >= minYear; y--) { ys.push(y); } return fetch(endpoint + '?metric=orders_by_month&years=' + ys.join(','), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { monthlyData = j.data || {}; }); }
+	function yearOptions(key) {
+		var lo = minYear, hi = (key === 'fiscal') ? fiscalMax : maxYear, cur = boxes[key].year, out = '';
+		for (var y = hi; y >= lo; y--) {
+			var has = (key === 'fiscal') ? fiscalHasData(y) : yearHasData(y);
+			out += "<option value='" + y + "'" + (y === cur ? ' selected' : '') + (has ? '' : ' disabled') + ">" + y + (has ? '' : ' - no data') + "</option>";
+		}
+		return "<select class='form-select form-select-sm pbox-sel' data-sel='year' style='width:auto'>" + out + "</select>";
+	}
+	function monthOptions() {
+		var cur = boxes.monthly.month, y = boxes.monthly.year, out = '';
+		for (var m = 1; m <= 12; m++) {
+			var has = monthHasData(y, m);
+			out += "<option value='" + m + "'" + (m === cur ? ' selected' : '') + (has ? '' : ' disabled') + ">" + STATS_MONTHS_FULL[m - 1] + (has ? '' : ' - no data') + "</option>";
+		}
+		return "<select class='form-select form-select-sm pbox-sel' data-sel='month' style='width:auto'>" + out + "</select>";
+	}
 
 	function store() {
 		var q = endpoint + '?metric=store_stats&type=' + encodeURIComponent(type)
@@ -370,7 +391,15 @@ function statsCombinedStatistics(cfg) {
 	}
 
 	function renderNav(key) {
-		document.getElementById('navlabel-' + key).textContent = range(key).label;
+		var el = document.getElementById('navsel-' + key);
+		el.innerHTML = (key === 'monthly') ? (monthOptions() + ' ' + yearOptions('monthly')) : yearOptions(key);
+		Array.prototype.forEach.call(el.querySelectorAll('select'), function (sel) {
+			sel.addEventListener('change', function () {
+				var v = parseInt(sel.value, 10);
+				if (sel.getAttribute('data-sel') === 'month') { boxes.monthly.month = v; } else { boxes[key].year = v; }
+				renderNav(key); loadPie(key); select(key);
+			});
+		});
 		document.getElementById('prev-' + key).disabled = !canPrev(key);
 		document.getElementById('next-' + key).disabled = !canNext(key);
 	}
@@ -380,13 +409,24 @@ function statsCombinedStatistics(cfg) {
 		var q = endpoint + '?metric=breakdown&type=' + encodeURIComponent(type) + '&start_date=' + encodeURIComponent(r.start) + '&end_date=' + encodeURIComponent(r.end);
 		return fetch(q, { credentials: 'same-origin' }).then(function (res) { return res.json(); }).then(function (j) {
 			var items = j.items || [], unit = j.unit || 'orders';
+			var nodata = document.getElementById('nodata-' + key);
+			var legend = document.getElementById('legend-' + key);
+			if (charts[key]) { charts[key].destroy(); }
+			if (!items.length) {
+				if (nodata) { nodata.style.display = ''; }
+				legend.innerHTML = '';
+				charts[key] = new Chart(document.getElementById('pie-' + key), { type: 'doughnut',
+					data: { labels: ['No data'], datasets: [{ data: [1], backgroundColor: ['#d6d6d6'], borderColor: '#fff', borderWidth: 2 }] },
+					options: { responsive: true, maintainAspectRatio: false, cutout: '55%', plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+				return;
+			}
+			if (nodata) { nodata.style.display = 'none'; }
 			var total = items.reduce(function (s, it) { return s + it.value; }, 0);
 			var colors = items.map(function (_, i) { return STATS_COLORS[i % STATS_COLORS.length]; });
-			document.getElementById('legend-' + key).innerHTML = items.length ? items.map(function (it, i) {
+			legend.innerHTML = items.map(function (it, i) {
 				var pct = total ? Math.round(it.value / total * 100) : 0;
 				return "<span class='opm-legend-item'><span class='opm-swatch' style='background:" + colors[i] + "'></span>" + it.label + " - " + fmtType(it.value, unit) + " (" + pct + "%)</span>";
-			}).join('') : "<span class='opm-empty'>No data.</span>";
-			if (charts[key]) { charts[key].destroy(); }
+			}).join('');
 			charts[key] = new Chart(document.getElementById('pie-' + key), {
 				type: 'doughnut',
 				data: { labels: items.map(function (it) { return it.label; }), datasets: [{ data: items.map(function (it) { return it.value; }), backgroundColor: colors, borderColor: '#fff', borderWidth: 2 }] },
@@ -419,8 +459,6 @@ function statsCombinedStatistics(cfg) {
 		document.getElementById('box-' + key).addEventListener('click', function () { select(key); });
 		document.getElementById('prev-' + key).addEventListener('click', function (e) { e.stopPropagation(); if (!canPrev(key)) { return; } step(key, -1); renderNav(key); loadPie(key); select(key); });
 		document.getElementById('next-' + key).addEventListener('click', function (e) { e.stopPropagation(); if (!canNext(key)) { return; } step(key, 1); renderNav(key); loadPie(key); select(key); });
-		renderNav(key);
-		loadPie(key);
 	});
 
 	var elType = document.getElementById('statType');
@@ -429,5 +467,8 @@ function statsCombinedStatistics(cfg) {
 	var elReset = document.getElementById('statReset');
 	if (elReset) { elReset.addEventListener('click', function () { window.location.href = window.location.pathname + '?reset=1'; }); }
 
-	select(selected);
+	fetchAvailability().then(function () {
+		KEYS.forEach(function (key) { renderNav(key); loadPie(key); });
+		select(selected);
+	});
 }

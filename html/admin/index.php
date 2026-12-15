@@ -5,18 +5,35 @@
 //	index.php
 //
 //	Views the current orders that need to be processed and
-//	changes the status from New,In Progress, and Completed
-//
-//	David Slater
-//	April 2007
+//	changes the status from New, In Progress, and Completed.
+//	The Status-column checkbox turns the column into dropdowns
+//	for mass status updates.
 //
 ///////////////////////////////////////////////
-//Include files for the script to run
 
 require_once 'includes/main.inc.php';
 require_once 'includes/session.inc.php';
-require_once 'includes/header.inc.php';
 
+// Mass status update from the Status-column editor.
+if (isset($_POST['massUpdate'])) {
+	csrf_check($session);
+	$valid = array_values(order::STATUS);
+	$statuses = (isset($_POST['status']) && is_array($_POST['status'])) ? $_POST['status'] : array();
+	foreach ($statuses as $oid => $new) {
+		$oid = (int) $oid;
+		if ($oid <= 0 || !in_array($new, $valid, true)) { continue; }
+		$o = new order($db, $oid);
+		$old = $o->get_status();
+		if ($old !== $new) {
+			$o->set_status($new);
+			$log->send_log("Order " . $oid . " status changed from '" . $old . "' to '" . $new . "' by " . $session->get_var('username'));
+		}
+	}
+	header('Location: index.php');
+	exit;
+}
+
+require_once 'includes/header.inc.php';
 
 $orders = functions::getCurrentOrders($db);
 
@@ -24,7 +41,6 @@ $orders = functions::getCurrentOrders($db);
 // column yet). Read it for display and sort by it: soonest pickup first,
 // orders without one (older orders) at the end, ties by order number.
 foreach ($orders as &$o) {
-	// e.g. "2026-10-29"; sorts as text, soonest first.
 	$o['pickup'] = preg_match('/^Requested pickup: (\d{4}-\d{2}-\d{2})/m', (string) $o['orders_comments'], $m)
 		? $m[1] : '';
 	$o['pickup_key'] = $o['pickup'];
@@ -38,42 +54,73 @@ usort($orders, function ($a, $b) {
 });
 
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
+$status_values = array_values(order::STATUS);
+
 $orders_html = "";
 if (count($orders) == 0) {
-	$orders_html = "<tr><td colspan='6'>None</td></tr>";
+	$orders_html = "<tr><td colspan='9'>None</td></tr>";
 }
 else {
 	foreach ($orders as $order) {
+		$oid = (int) $order["orders_id"];
+		$cur = (string) $order["orders_status"];
 		$orders_html .= ($order["rushOrder_name"] == "Yes") ? "<tr class='table-danger'>" : "<tr>";
-		$orders_html .= "<td><a href='order.php?order_id=" . (int) $order["orders_id"] . "'>" . (int) $order["orders_id"] . "</a></td>";
+		$orders_html .= "<td><a href='order.php?order_id=" . $oid . "'>" . $oid . "</a></td>";
 		$orders_html .= "<td>" . $h($order["pickup"]) . "</td>";
+		$orders_html .= "<td>" . $h($order["orders_timeCreated"]) . "</td>";
 		$orders_html .= "<td>" . $h($order["orders_email"]) . "</td>";
 		$orders_html .= "<td>$" . $h($order["orders_totalCost"]) . "</td>";
-		$orders_html .= "<td><a href='download.php?orderId=" . (int) $order["orders_id"] . "'>" . $h($order["orders_fileName"]) . "</a></td>";
-		$orders_html .= "<td>" . $h($order["orders_status"]) . "</td>";
+		$orders_html .= "<td>" . $h($order["paperTypes_name"]) . "</td>";
+		$tube = (isset($order["posterTube_name"]) && $order["posterTube_name"] == "Yes");
+		$orders_html .= "<td class='text-center'><input type='checkbox' disabled" . ($tube ? " checked" : "") . "></td>";
+		$orders_html .= "<td><a href='download.php?orderId=" . $oid . "'>" . $h($order["orders_fileName"]) . "</a></td>";
+		$sel = "<select name='status[" . $oid . "]' class='form-select form-select-sm status-sel' style='display:none'>";
+		foreach ($status_values as $sv) {
+			$sel .= "<option value='" . $h($sv) . "'" . ($sv === $cur ? " selected" : "") . ">" . $h($sv) . "</option>";
+		}
+		$sel .= "</select>";
+		$orders_html .= "<td><span class='status-text'>" . $h($cur) . "</span>" . $sel . "</td>";
 		$orders_html .= "</tr>";
 	}
 }
-
-
 ?>
 <h3>Current Orders</h3>
 <hr>
+<form method='post' action='index.php'>
+<?php echo csrf_field($session); ?>
+<input type='hidden' name='massUpdate' value='1'>
 <table class='table table-bordered table-sm table-striped'>
-	<thead class='thead-light'>
+	<thead class='table-light'>
 	<tr>
 		<th>Order Number</th>
 		<th>Pickup Date</th>
+		<th>Submitted</th>
 		<th>Email</th>
 		<th>Total Cost</th>
+		<th>Paper Type</th>
+		<th>Poster Tube</th>
 		<th>File Name</th>
-		<th>Status</th>
+		<th>Status <input type='checkbox' id='massToggle' title='Edit statuses for a mass update'></th>
 	</tr>
-	</thead>	
+	</thead>
+	<tbody>
 <?php echo $orders_html; ?>
-
-
-
+	</tbody>
 </table>
-
+<div id='massBar' class='mb-3' style='display:none'>
+	<button type='submit' class='btn btn-primary btn-sm'>Save status changes</button>
+</div>
+</form>
+<script>
+(function () {
+	var toggle = document.getElementById('massToggle');
+	if (!toggle) { return; }
+	toggle.addEventListener('change', function () {
+		var on = toggle.checked;
+		document.querySelectorAll('.status-sel').forEach(function (s) { s.style.display = on ? '' : 'none'; });
+		document.querySelectorAll('.status-text').forEach(function (t) { t.style.display = on ? 'none' : ''; });
+		document.getElementById('massBar').style.display = on ? '' : 'none';
+	});
+})();
+</script>
 <?php require_once '../includes/footer.inc.php'; ?>

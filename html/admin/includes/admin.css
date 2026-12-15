@@ -190,7 +190,9 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 
 /* ---- Combined Statistics (three period pies) --------------------------- */
 .admin-content .stats-grid { display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; }
-.admin-content .stat-period-box { flex: 1 1 0; min-width: 220px; background: #f1f3f5; border: 2px solid transparent; border-radius: 0.75rem; padding: 12px; cursor: pointer; display: flex; flex-direction: column; transition: flex 0.2s ease; }
+.admin-content .stat-period-box { position: relative; flex: 1 1 0; min-width: 220px; background: #f1f3f5; border: 2px solid transparent; border-radius: 0.75rem; padding: 12px; cursor: pointer; display: flex; flex-direction: column; transition: flex 0.2s ease; }
+.admin-content .pbox-nodata { position: absolute; top: 10px; right: 12px; font-size: 0.8rem; color: #6c757d; background: #e9ecef; border-radius: 0.4rem; padding: 2px 8px; }
+.admin-content .pbox-navsel { display: inline-flex; gap: 6px; }
 .admin-content .stat-period-box.selected { flex: 1.35 1 0; border-color: #0d6efd; }
 .admin-content .pbox-title { font-weight: 500; text-align: center; margin-bottom: 6px; }
 .admin-content .pbox-pie { position: relative; height: 240px; }
@@ -199,3 +201,9 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 .admin-content .pbox-navlabel { font-weight: 500; min-width: 6rem; text-align: center; }
 .admin-content .pbox-legend { font-size: 0.9rem; justify-content: center; }
 .admin-content .stat-period-box.selected .pbox-legend { font-size: 1rem; }
+
+/* ---- View Log ---------------------------------------------------------- */
+.admin-content .log-list { font-family: monospace; font-size: 0.85rem; border: 1px solid #e9ecef; border-radius: 0.5rem; padding: 10px 12px; background: #fff; }
+.admin-content .log-line { padding: 2px 0; border-bottom: 1px solid #f1f3f5; white-space: pre-wrap; word-break: break-word; }
+.admin-content .log-line:last-child { border-bottom: 0; }
+.admin-content .log-hidden { display: none; }

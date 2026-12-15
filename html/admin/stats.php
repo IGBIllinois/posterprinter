@@ -47,11 +47,12 @@ $type_select = "<div class='opm-tools'>"
 function stat_period_box($key, $title)
 {
 	return "<div class='stat-period-box' id='box-" . $key . "' data-period='" . $key . "'>"
+		. "<span id='nodata-" . $key . "' class='pbox-nodata' style='display:none'>No data</span>"
 		. "<div class='pbox-title'>" . $title . "</div>"
 		. "<div class='pbox-pie'><canvas id='pie-" . $key . "' role='img' aria-label='" . $title . " breakdown'></canvas></div>"
 		. "<div class='pbox-nav'>"
 		. "<button type='button' id='prev-" . $key . "' class='btn btn-outline-secondary btn-sm'>&lsaquo;</button>"
-		. "<span id='navlabel-" . $key . "' class='pbox-navlabel'></span>"
+		. "<span id='navsel-" . $key . "' class='pbox-navsel'></span>"
 		. "<button type='button' id='next-" . $key . "' class='btn btn-outline-secondary btn-sm'>&rsaquo;</button>"
 		. "</div>"
 		. "<div id='legend-" . $key . "' class='opm-legend pbox-legend'></div>"
