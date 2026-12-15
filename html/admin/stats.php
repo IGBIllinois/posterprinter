@@ -9,15 +9,40 @@ $max_year   = (int) date('Y');
 $fiscal_max = (date('m') < 7) ? $max_year : $max_year + 1;
 $cur_month  = (int) date('m');
 
-// Initial KPI tiles = the current month (default selected period); the JS
-// refreshes them whenever another period box is selected.
+// Reset clears the remembered view; otherwise the page restores it.
+if (isset($_GET['reset'])) {
+	$session->set_session(array('stats_type' => '', 'stats_sel' => '', 'stats_my' => '', 'stats_mm' => '', 'stats_yy' => '', 'stats_fy' => ''));
+}
+
+$types_valid = array('finishoptions', 'papertypes', 'inches_per_papertype');
+$sels_valid  = array('monthly', 'yearly', 'fiscal');
+
+$init_type = $session->get_var('stats_type');
+if (!in_array($init_type, $types_valid, true)) { $init_type = 'finishoptions'; }
+$init_sel = $session->get_var('stats_sel');
+if (!in_array($init_sel, $sels_valid, true)) { $init_sel = 'monthly'; }
+
+$clamp_year = function ($v, $lo, $hi, $def) { $v = (int) $v; return ($v >= $lo && $v <= $hi) ? $v : $def; };
+$init_my = $clamp_year($session->get_var('stats_my'), $min_year, $max_year, $max_year);
+$init_mm = (int) $session->get_var('stats_mm');
+if ($init_mm < 1 || $init_mm > 12) { $init_mm = $cur_month; }
+$init_yy = $clamp_year($session->get_var('stats_yy'), $min_year, $max_year, $max_year);
+$init_fy = $clamp_year($session->get_var('stats_fy'), $min_year, $fiscal_max, $fiscal_max);
+
+// Initial KPI tiles = the current month; the JS refreshes them for the
+// restored/selected period on load.
 $stats = new statistics($db, date('Y-m-01'), date('Y-m-t'));
 
-$type_select = "<select id='statType' class='form-select form-select-sm' style='width:auto'>"
-	. "<option value='finishoptions'>Finish Options</option>"
-	. "<option value='papertypes'>Paper Types</option>"
-	. "<option value='inches_per_papertype'>Inches Per Paper Type</option>"
-	. "</select>";
+$type_labels = array('finishoptions' => 'Finish Options', 'papertypes' => 'Paper Types', 'inches_per_papertype' => 'Inches Per Paper Type');
+$type_options = '';
+foreach ($type_labels as $v => $l) {
+	$sel = ($v === $init_type) ? ' selected' : '';
+	$type_options .= "<option value='" . htmlspecialchars($v, ENT_QUOTES) . "'$sel>" . htmlspecialchars($l, ENT_QUOTES) . "</option>";
+}
+$type_select = "<div class='opm-tools'>"
+	. "<select id='statType' class='form-select form-select-sm' style='width:auto'>" . $type_options . "</select>"
+	. "<button type='button' id='statReset' class='btn btn-danger'>Reset</button>"
+	. "</div>";
 
 function stat_period_box($key, $title)
 {
@@ -54,6 +79,14 @@ render_stats_dashboard(array(
 	'chart_select' => $type_select,
 	'chart_html'   => $chart_html,
 ));
+
+$init = json_encode(array(
+	'type'     => $init_type,
+	'selected' => $init_sel,
+	'monthly'  => array('year' => $init_my, 'month' => $init_mm),
+	'yearly'   => array('year' => $init_yy),
+	'fiscal'   => array('year' => $init_fy),
+));
 ?>
 <script src="includes/chart.umd.js"></script>
 <script src="includes/stats_charts.js"></script>
@@ -65,7 +98,7 @@ statsCombinedStatistics({
 	fiscalMax: <?php echo $fiscal_max; ?>,
 	curYear: <?php echo $max_year; ?>,
 	curMonth: <?php echo $cur_month; ?>,
-	type: 'finishoptions'
+	initial: <?php echo $init; ?>
 });
 </script>
 <?php

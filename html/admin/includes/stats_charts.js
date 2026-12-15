@@ -313,11 +313,24 @@ function statsCombinedStatistics(cfg) {
 	var endpoint = cfg.endpoint;
 	var minYear = cfg.minYear, maxYear = cfg.maxYear, fiscalMax = cfg.fiscalMax;
 	var curYear = cfg.curYear, curMonth = cfg.curMonth;
-	var type = cfg.type || 'finishoptions';
+	var init = cfg.initial || {};
+	var type = init.type || cfg.type || 'finishoptions';
 	var KEYS = ['monthly', 'yearly', 'fiscal'];
-	var boxes = { monthly: { year: curYear, month: curMonth }, yearly: { year: curYear }, fiscal: { year: fiscalMax } };
-	var selected = 'monthly';
+	var boxes = {
+		monthly: { year: (init.monthly && init.monthly.year) || curYear, month: (init.monthly && init.monthly.month) || curMonth },
+		yearly:  { year: (init.yearly && init.yearly.year) || curYear },
+		fiscal:  { year: (init.fiscal && init.fiscal.year) || fiscalMax }
+	};
+	var selected = init.selected || 'monthly';
 	var charts = {};
+
+	function store() {
+		var q = endpoint + '?metric=store_stats&type=' + encodeURIComponent(type)
+			+ '&selected=' + encodeURIComponent(selected)
+			+ '&my=' + boxes.monthly.year + '&mm=' + boxes.monthly.month
+			+ '&yy=' + boxes.yearly.year + '&fy=' + boxes.fiscal.year;
+		fetch(q, { credentials: 'same-origin' });
+	}
 
 	function pad(n) { return (n < 10 ? '0' : '') + n; }
 	function fmtType(v, unit) { return unit === 'inches' ? (Number(v).toLocaleString() + '"') : (v + ' ' + (v === 1 ? 'order' : 'orders')); }
@@ -390,6 +403,7 @@ function statsCombinedStatistics(cfg) {
 		KEYS.forEach(function (k) { document.getElementById('box-' + k).classList.toggle('selected', k === key); });
 		KEYS.forEach(function (k) { if (charts[k]) { charts[k].resize(); } });
 		loadTiles();
+		store();
 	}
 
 	KEYS.forEach(function (key) {
@@ -401,7 +415,10 @@ function statsCombinedStatistics(cfg) {
 	});
 
 	var elType = document.getElementById('statType');
-	if (elType) { elType.addEventListener('change', function () { type = elType.value; KEYS.forEach(loadPie); }); }
+	if (elType) { elType.addEventListener('change', function () { type = elType.value; KEYS.forEach(loadPie); store(); }); }
 
-	select('monthly');
+	var elReset = document.getElementById('statReset');
+	if (elReset) { elReset.addEventListener('click', function () { window.location.href = window.location.pathname + '?reset=1'; }); }
+
+	select(selected);
 }

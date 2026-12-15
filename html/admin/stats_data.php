@@ -121,6 +121,22 @@ switch ($metric) {
 		)));
 		break;
 
+	case 'store_stats':
+		$types_valid = array('finishoptions', 'papertypes', 'inches_per_papertype');
+		$sels_valid  = array('monthly', 'yearly', 'fiscal');
+		$t = (isset($_GET['type']) && in_array($_GET['type'], $types_valid, true)) ? $_GET['type'] : 'finishoptions';
+		$sel = (isset($_GET['selected']) && in_array($_GET['selected'], $sels_valid, true)) ? $_GET['selected'] : 'monthly';
+		$session->set_session(array(
+			'stats_type' => $t,
+			'stats_sel'  => $sel,
+			'stats_my'   => (int) (isset($_GET['my']) ? $_GET['my'] : 0),
+			'stats_mm'   => (int) (isset($_GET['mm']) ? $_GET['mm'] : 0),
+			'stats_yy'   => (int) (isset($_GET['yy']) ? $_GET['yy'] : 0),
+			'stats_fy'   => (int) (isset($_GET['fy']) ? $_GET['fy'] : 0),
+		));
+		echo json_encode(array('ok' => true));
+		break;
+
 	default:
 		http_response_code(400);
 		echo json_encode(array('error' => 'unknown metric'));
