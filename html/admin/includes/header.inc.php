@@ -40,9 +40,7 @@
 		$admin_menu = [
 			'index.php'                => 'Current Orders',
 			'billing.php'              => 'Billing',
-			'paperTypes.php'           => 'Paper Types',
-			'finishOptions.php'        => 'Finish Options',
-			'otherOptions.php'         => 'Other Options',
+			'serviceOptions.php'       => 'Service Options',
 			'stats.php'                => 'Statistics',
 			'stats_OrdersPerMonth.php' => 'Order Trends',
 			'log.php'                  => 'View Log',

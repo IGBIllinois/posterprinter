@@ -42,7 +42,7 @@ foreach ($lines as $i => $line) {
 </div>
 <script>
 (function () {
-	var step = 15;
+	var step = 15, initial = <?php echo (int) $initial; ?>;
 	var more = document.getElementById('logMore');
 	if (more) {
 		more.addEventListener('click', function () {
@@ -51,12 +51,17 @@ foreach ($lines as $i => $line) {
 			if (document.querySelectorAll('#logList .log-hidden').length === 0) { more.style.display = 'none'; }
 		});
 	}
-	var collapse = document.getElementById('logCollapse'), body = document.getElementById('logBody');
-	if (collapse && body) {
+	// Collapse returns the list to the initial screenful (re-hiding anything
+	// revealed by Show more); it does not hide the default entries.
+	var collapse = document.getElementById('logCollapse');
+	if (collapse) {
 		collapse.addEventListener('click', function () {
-			var open = body.style.display !== 'none';
-			body.style.display = open ? 'none' : '';
-			collapse.textContent = open ? 'Expand' : 'Collapse';
+			var lines = document.querySelectorAll('#logList .log-line');
+			for (var i = 0; i < lines.length; i++) {
+				if (i < initial) { lines[i].classList.remove('log-hidden'); }
+				else { lines[i].classList.add('log-hidden'); }
+			}
+			if (more) { more.style.display = ''; }
 		});
 	}
 })();

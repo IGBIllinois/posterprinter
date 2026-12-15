@@ -55,6 +55,10 @@ foreach ($orders as &$o) {
 	$o['pickup'] = preg_match('/^Requested pickup: (\d{4}-\d{2}-\d{2})/m', (string) $o['orders_comments'], $m)
 		? $m[1] : '';
 	$o['pickup_key'] = $o['pickup'];
+	// "Print before" shows the order's own "Ready by" line (date + time);
+	// falls back to the requested pickup date. Sorting still uses pickup_key.
+	$o['readyby'] = preg_match('/^Ready by: (.+)$/m', (string) $o['orders_comments'], $mr)
+		? trim($mr[1]) : '';
 }
 unset($o);
 usort($orders, function ($a, $b) {
@@ -77,16 +81,17 @@ else {
 		$cur = (string) $order["orders_status"];
 		$orders_html .= ($order["rushOrder_name"] == "Yes") ? "<tr class='table-danger'>" : "<tr>";
 		$orders_html .= "<td><a href='order.php?order_id=" . $oid . "'>" . $oid . "</a></td>";
-		$orders_html .= "<td>" . $h(functions::pretty_datetime($order["pickup"], false)) . "</td>";
-		$orders_html .= "<td>" . $h(functions::pretty_datetime($order["orders_timeCreated"], true)) . "</td>";
+		$print_before = ($order["readyby"] !== '') ? $order["readyby"] : functions::pretty_datetime($order["pickup"], false);
+		$orders_html .= "<td>" . $h($print_before) . "</td>";
+		$orders_html .= "<td>" . $h($order["orders_email"]) . "</td>";
+		$orders_html .= "<td>" . $h(functions::pretty_datetime($order["orders_timeCreated"], false)) . "</td>";
 		$log_meta = order::parse_log($order["orders_comments"]);
 		$status_updated = ($log_meta['su'] !== '') ? $log_meta['su'] : $order["orders_timeCreated"];
 		$orders_html .= "<td>" . $h(functions::pretty_datetime($status_updated, true)) . "</td>";
-		$orders_html .= "<td>" . $h($order["orders_email"]) . "</td>";
-		$orders_html .= "<td>$" . $h($order["orders_totalCost"]) . "</td>";
 		$orders_html .= "<td>" . $h($order["paperTypes_name"]) . "</td>";
 		$tube = (isset($order["posterTube_name"]) && $order["posterTube_name"] == "Yes");
 		$orders_html .= "<td class='text-center'><input type='checkbox' class='form-check-input' disabled" . ($tube ? " checked" : "") . "></td>";
+		$orders_html .= "<td>$" . $h($order["orders_totalCost"]) . "</td>";
 		$orders_html .= "<td><a href='download.php?orderId=" . $oid . "'>" . $h($order["orders_fileName"]) . "</a></td>";
 		$sel = "<select name='status[" . $oid . "]' class='form-select form-select-sm status-sel' style='display:none'>";
 		foreach ($status_values as $sv) {
@@ -107,13 +112,13 @@ else {
 	<thead class='table-light'>
 	<tr>
 		<th>Order Number</th>
-		<th>Pickup Date</th>
+		<th>Print Before</th>
+		<th>Email</th>
 		<th>Submitted</th>
 		<th>Status Updated</th>
-		<th>Email</th>
-		<th>Total Cost</th>
 		<th>Paper Type</th>
 		<th>Poster Tube</th>
+		<th>Total Cost</th>
 		<th>File Name</th>
 		<th>Status <input type='checkbox' class='form-check-input' id='massToggle' title='Edit statuses for a mass update'></th>
 	</tr>
