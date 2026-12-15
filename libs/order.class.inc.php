@@ -42,6 +42,11 @@ class order {
 			'CANCEL'=>'Cancel',
 			'ON_HOLD'=>'On Hold'
 		);
+
+	// In-comments status/comment log. Stored as a single base64 block appended
+	// to orders_comments and stripped from every human-facing read, so no DB
+	// column is needed. See parse_log()/strip_meta()/encode_meta().
+	const PPLOG_RE = '~\\s*<!--PPLOG [A-Za-z0-9+/=]* PPLOG-->~s';
 ////////////////Public Functions///////////
 
 	public function __construct($db,$order_id) {
@@ -109,20 +114,29 @@ class order {
 	public function get_poster_tube_id() { return $this->poster_tube_id; }
 	public function get_rush_order_name() { return $this->rush_order_name; }
 	public function get_rush_order_id() { return $this->rush_order_id; }
-	public function get_comments() { return $this->comments; }
+	public function get_comments() { return self::strip_meta($this->comments); }
+	public function get_raw_comments() { return $this->comments; }
 	public function get_rotated() { return $this->rotated; }
 	public function get_key() { return $this->key; }
 	public function get_wordwrap_comments() { 
 		// Escape first (comments are user input), then keep the user's line
-		// breaks (PI / Event / pickup lines) and wrap long lines.
-		$safe = htmlspecialchars((string) $this->comments, ENT_QUOTES);
+		// breaks (PI / Event / pickup lines) and wrap long lines. The status
+		// log block is stripped out first so it never reaches the customer.
+		$safe = htmlspecialchars((string) self::strip_meta($this->comments), ENT_QUOTES);
 		return nl2br(wordwrap($safe, self::LINE_WIDTH, "\n", true));
 
 	}
 	public function get_status() { return $this->status; }
 
-	public function set_status($status) {
+	// set_status($status, $admin, $comment)
+	//   $admin   - username recorded in the per-order log (optional)
+	//   $comment - optional note tied to this change (single-order page only)
+	// Besides updating the column, this records the change in the in-comments
+	// log: it moves the "last status update" timestamp and appends a history
+	// entry. A same-status save with a comment is recorded as a plain note.
+	public function set_status($status, $admin = null, $comment = null) {
 	
+		$old = $this->status;
 		$time_finished = date( 'Y-m-d H:i:s');
 		$parameters = array(
 			':status'=>$status
@@ -140,10 +154,94 @@ class order {
 				$this->time_finished = $time_finished;
 			}
 			$this->status = $status;
+
+			$now = date('Y-m-d H:i:s');
+			$log = self::parse_log($this->comments);
+			$entries = $log['e'];
+			$note = trim((string) $comment);
+			if ($old === $status) {
+				// No real change: only keep a note if the admin wrote one.
+				if ($note !== '') {
+					$entries[] = array('t'=>$now,'u'=>(string)$admin,'k'=>'note','c'=>$note);
+					$su = ($log['su'] !== '') ? $log['su'] : $this->time_created;
+					$this->write_log($su, $entries);
+				}
+			} else {
+				$entry = array('t'=>$now,'u'=>(string)$admin,'k'=>'status','f'=>(string)$old,'s'=>(string)$status);
+				if ($note !== '') { $entry['c'] = $note; }
+				$entries[] = $entry;
+				$this->write_log($now, $entries);
+			}
 			return array('RESULT'=>true,'MESSAGE'=>'Status successfully updated to ' . $this->status);
 		}
 		return array('RESULT'=>false,'MESSAGE'=>'Status Update Failed');
 			
+	}
+
+	// add_comment($text, $admin)
+	// Appends an admin note to the per-order log. Does not change the status or
+	// the "last status update" time. Returns false on empty text.
+	public function add_comment($text, $admin) {
+		$text = trim((string) $text);
+		if ($text === '') { return false; }
+		$log = self::parse_log($this->comments);
+		$entries = $log['e'];
+		$entries[] = array('t'=>date('Y-m-d H:i:s'),'u'=>(string)$admin,'k'=>'note','c'=>$text);
+		$su = ($log['su'] !== '') ? $log['su'] : $this->time_created;
+		$this->write_log($su, $entries);
+		return true;
+	}
+
+	// Per-order log entries, oldest first. Each: t (time), u (admin), k
+	// ('status'|'note'), optional f/s (from/to status), optional c (comment).
+	public function get_status_log() {
+		$log = self::parse_log($this->comments);
+		return $log['e'];
+	}
+
+	// Timestamp of the last status change, or the submitted time if none yet.
+	public function get_status_updated() {
+		$log = self::parse_log($this->comments);
+		return ($log['su'] !== '') ? $log['su'] : $this->time_created;
+	}
+
+	// Strip the log block so only the customer's own text is returned.
+	public static function strip_meta($comments) {
+		return (string) preg_replace(self::PPLOG_RE, '', (string) $comments);
+	}
+
+	// Parse the log block out of a comments string. Returns
+	// array('su'=>string, 'e'=>array) with safe defaults when absent/invalid.
+	public static function parse_log($comments) {
+		if (preg_match('~<!--PPLOG ([A-Za-z0-9+/=]*) PPLOG-->~', (string) $comments, $m)) {
+			$json = base64_decode($m[1], true);
+			if ($json !== false) {
+				$data = json_decode($json, true);
+				if (is_array($data)) {
+					return array(
+						'su' => isset($data['su']) ? (string) $data['su'] : '',
+						'e'  => (isset($data['e']) && is_array($data['e'])) ? array_values($data['e']) : array()
+					);
+				}
+			}
+		}
+		return array('su'=>'', 'e'=>array());
+	}
+
+	// Build the appended log block from a status-updated time + entries.
+	private static function encode_meta($su, $entries) {
+		$json = json_encode(array('v'=>1,'su'=>(string)$su,'e'=>array_values($entries)));
+		return '<!--PPLOG ' . base64_encode($json) . ' PPLOG-->';
+	}
+
+	// Rewrite orders_comments as the customer text plus a fresh log block.
+	private function write_log($su, $entries) {
+		$base = rtrim(self::strip_meta($this->comments));
+		$meta = self::encode_meta($su, $entries);
+		$new = ($base === '') ? $meta : $base . "\n\n" . $meta;
+		$sql = "UPDATE orders SET orders_comments=:comments WHERE orders_id=:order_id LIMIT 1";
+		$this->db->non_select_query($sql, array(':comments'=>$new, ':order_id'=>$this->get_order_id()));
+		$this->comments = $new;
 	}
 	
 	public function edit($cfop, $activity_code, $finishOptionId, $paperTypeId, $posterTubeId, $rushOrderId, $totalCost) {

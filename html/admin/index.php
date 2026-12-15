@@ -25,8 +25,19 @@ if (isset($_POST['massUpdate'])) {
 		$o = new order($db, $oid);
 		$old = $o->get_status();
 		if ($old !== $new) {
-			$o->set_status($new);
+			$o->set_status($new, $session->get_var('username'));
 			$log->send_log("Order " . $oid . " status changed from '" . $old . "' to '" . $new . "' by " . $session->get_var('username'));
+			// Mirror the single-order page: completing an order emails the
+			// customer to come pick it up. A mail failure must not hide the
+			// status change (already saved).
+			if ($new === order::STATUS['COMPLETED']) {
+				try {
+					$o->mailUserOrderComplete();
+				} catch (\Throwable $mailError) {
+					error_log('poster admin/index.php: COMPLETED email failed for order ' . $oid . ': ' . $mailError->getMessage());
+					$log->send_log("Order " . $oid . ": 'poster completed' email failed: " . $mailError->getMessage(), \IGBIllinois\log::ERROR);
+				}
+			}
 		}
 	}
 	header('Location: index.php');
@@ -58,7 +69,7 @@ $status_values = array_values(order::STATUS);
 
 $orders_html = "";
 if (count($orders) == 0) {
-	$orders_html = "<tr><td colspan='9'>None</td></tr>";
+	$orders_html = "<tr><td colspan='10'>None</td></tr>";
 }
 else {
 	foreach ($orders as $order) {
@@ -68,11 +79,14 @@ else {
 		$orders_html .= "<td><a href='order.php?order_id=" . $oid . "'>" . $oid . "</a></td>";
 		$orders_html .= "<td>" . $h($order["pickup"]) . "</td>";
 		$orders_html .= "<td>" . $h($order["orders_timeCreated"]) . "</td>";
+		$log_meta = order::parse_log($order["orders_comments"]);
+		$status_updated = ($log_meta['su'] !== '') ? $log_meta['su'] : $order["orders_timeCreated"];
+		$orders_html .= "<td>" . $h($status_updated) . "</td>";
 		$orders_html .= "<td>" . $h($order["orders_email"]) . "</td>";
 		$orders_html .= "<td>$" . $h($order["orders_totalCost"]) . "</td>";
 		$orders_html .= "<td>" . $h($order["paperTypes_name"]) . "</td>";
 		$tube = (isset($order["posterTube_name"]) && $order["posterTube_name"] == "Yes");
-		$orders_html .= "<td class='text-center'><input type='checkbox' disabled" . ($tube ? " checked" : "") . "></td>";
+		$orders_html .= "<td class='text-center'><input type='checkbox' class='form-check-input' disabled" . ($tube ? " checked" : "") . "></td>";
 		$orders_html .= "<td><a href='download.php?orderId=" . $oid . "'>" . $h($order["orders_fileName"]) . "</a></td>";
 		$sel = "<select name='status[" . $oid . "]' class='form-select form-select-sm status-sel' style='display:none'>";
 		foreach ($status_values as $sv) {
@@ -95,12 +109,13 @@ else {
 		<th>Order Number</th>
 		<th>Pickup Date</th>
 		<th>Submitted</th>
+		<th>Status Updated</th>
 		<th>Email</th>
 		<th>Total Cost</th>
 		<th>Paper Type</th>
 		<th>Poster Tube</th>
 		<th>File Name</th>
-		<th>Status <input type='checkbox' id='massToggle' title='Edit statuses for a mass update'></th>
+		<th>Status <input type='checkbox' class='form-check-input' id='massToggle' title='Edit statuses for a mass update'></th>
 	</tr>
 	</thead>
 	<tbody>

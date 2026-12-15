@@ -22,12 +22,25 @@ if ($from === 'billing') {
 	$self_query = 'order_id=' . (int) $order_id;
 }
 
+if (isset($_POST['addComment'])) {
+	csrf_check($session);
+	$comment_text = trim((string) ($_POST['comment_text'] ?? ''));
+	if ($comment_text !== '') {
+		$order->add_comment($comment_text, $session->get_var('username'));
+		$log->send_log("Order " . (int) $order_id . " comment added by " . $session->get_var('username'));
+	}
+	header("Location: " . $_SERVER['PHP_SELF'] . "?" . $self_query);
+	exit;
+}
+
 if (isset($_POST['changeStatus'])) {
 	csrf_check($session);
 	
-	//updates the order to the new status
+	//updates the order to the new status. A comment is optional and only
+	//recorded when the Comments box in the dialog was used.
 	$old_status = $order->get_status();
-	$result = $order->set_status($_POST['status']);
+	$status_comment = isset($_POST['status_comment']) ? $_POST['status_comment'] : '';
+	$result = $order->set_status($_POST['status'], $session->get_var('username'), $status_comment);
 	$log->send_log("Order " . (int) $order_id . " status changed from '" . $old_status . "' to '" . $_POST['status']
 		. "' by " . $session->get_var('username'));
 	
@@ -81,6 +94,16 @@ else {
 		$status_dialog_html .= "<label class='form-check-label' for='" . $id . "'>" . $safe . "</label>";
 		$status_dialog_html .= "</div>";
 	}
+	// Optional comment tied to this status change. The checkbox sits below the
+	// status bubbles (same .form-check styling) and reveals a text field.
+	$status_dialog_html .= "<div class='form-check mb-2 mt-3'>";
+	$status_dialog_html .= "<input class='form-check-input' type='checkbox' id='statusCommentChk' "
+		. "onchange=\"var w=document.getElementById('statusCommentWrap'); w.style.display=this.checked?'':'none'; if(!this.checked){document.getElementById('statusCommentText').value='';}\">";
+	$status_dialog_html .= "<label class='form-check-label' for='statusCommentChk'>Comments</label>";
+	$status_dialog_html .= "</div>";
+	$status_dialog_html .= "<div id='statusCommentWrap' class='mb-2' style='display:none'>";
+	$status_dialog_html .= "<textarea class='form-control' id='statusCommentText' name='status_comment' rows='3' maxlength='500' placeholder='Optional comment for this status change'></textarea>";
+	$status_dialog_html .= "</div>";
 	// Cancel and Save: equal width, with open space between them.
 	$status_dialog_html .= "<div class='d-flex justify-content-around mt-4'>";
 	$status_dialog_html .= "<button type='button' class='btn btn-secondary' style='width: 38%;' onclick=\"this.closest('dialog').close()\">Cancel</button>";
@@ -151,6 +174,7 @@ $is_rush = ($order->get_rush_order_name() === 'Yes');
 <tbody>
 <tr class='section-head'><th colspan='2'>Dates &amp; Details</th></tr>
 <tr><td class='text-end'>Submitted</td><td><?php echo $h($order->get_time_created()); ?></td></tr>
+<tr><td class='text-end'>Status Updated</td><td><?php echo $h($order->get_status_updated()); ?></td></tr>
 <tr><td class='text-end'>Requested Pickup</td><td><?php echo $h($labeled['Requested pickup']); if ($labeled['Pickup type'] !== '') { echo " <span class='text-muted'>(" . $h($labeled['Pickup type']) . ")</span>"; } ?></td></tr>
 <tr><td class='text-end'>Ready By</td><td><?php echo $h($labeled['Ready by']); ?></td></tr>
 <tr><td class='text-end'>Event</td><td><?php echo $h($labeled['Event']); ?></td></tr>
@@ -171,6 +195,47 @@ $customer_comments = trim(preg_replace('/^(PI|Event|Requested pickup|Pickup type
 		<span class='comment-full' hidden><?php echo $full; ?></span>
 	</div>
 <?php } ?></td></tr>
+</tbody>
+
+<tbody>
+<tr class='section-head'><th colspan='2'>Comments &amp; Updates</th></tr>
+<tr><td colspan='2'>
+<?php $cu_entries = array_reverse($order->get_status_log()); // newest first ?>
+	<div class='cu-wrap'>
+		<div class='cu-add'>
+			<button type='button' class='btn btn-primary btn-sm' id='cuAddBtn'>Add comment</button>
+			<form method='post' action='<?php echo $h($_SERVER['PHP_SELF']) . '?' . $h($self_query); ?>' id='cuAddForm' class='mt-2' style='display:none'>
+				<?php echo csrf_field($session); ?>
+				<input type='hidden' name='addComment' value='1'>
+				<textarea class='form-control mb-2' name='comment_text' rows='3' maxlength='500' placeholder='Add a comment' required></textarea>
+				<button type='submit' class='btn btn-primary btn-sm'>Save comment</button>
+				<button type='button' class='btn btn-secondary btn-sm' id='cuCancelBtn'>Cancel</button>
+			</form>
+		</div>
+		<div class='cu-list'>
+<?php
+foreach ($cu_entries as $e) {
+	$when = $h($e['t'] ?? '');
+	$who  = $h($e['u'] ?? '');
+	$kind = $e['k'] ?? 'note';
+	echo "<div class='cu-entry'>";
+	if ($kind === 'status') {
+		echo "<div class='cu-meta'>" . $when . ($who !== '' ? " &middot; " . $who : "")
+			. " &mdash; status <span class='cu-badge'>" . $h($e['f'] ?? '') . " &rarr; " . $h($e['s'] ?? '') . "</span></div>";
+	} else {
+		echo "<div class='cu-meta'>" . $when . ($who !== '' ? " &middot; " . $who : "") . " &mdash; comment</div>";
+	}
+	if (isset($e['c']) && $e['c'] !== '') {
+		echo "<div class='cu-text'>" . nl2br($h($e['c'])) . "</div>";
+	}
+	echo "</div>";
+}
+// Baseline: the order's submission is the first status-updated point.
+echo "<div class='cu-entry'><div class='cu-meta'>" . $h($order->get_time_created()) . " &mdash; order submitted</div></div>";
+?>
+		</div>
+	</div>
+</td></tr>
 </tbody>
 </table>
 </div>
@@ -242,6 +307,14 @@ document.querySelectorAll('.comment-toggle').forEach(function (t) {
 	.comment-toggle .comment-preview { cursor: pointer; }
 	/* Preview image: use the large rendering and let it fill its panel. */
 	.split-preview img.preview-image { width: 100%; height: auto; max-height: 85vh; object-fit: contain; display: block; }
+	/* Comments & Updates log: newest first, each entry in a soft card. */
+	.cu-wrap { font-size: 0.95rem; }
+	.cu-add { margin-bottom: 0.75rem; }
+	.cu-list { display: flex; flex-direction: column; gap: 0.5rem; }
+	.cu-entry { padding: 0.4rem 0.6rem; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 0.4rem; }
+	.cu-meta { font-size: 0.8rem; color: #6c757d; }
+	.cu-badge { display: inline-block; font-size: 0.78rem; padding: 0.05rem 0.4rem; border-radius: 0.3rem; background: #e7f1ff; color: #0a58ca; }
+	.cu-text { margin-top: 0.2rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 </style>
 <script>
@@ -249,6 +322,13 @@ document.querySelectorAll('.comment-toggle').forEach(function (t) {
 document.querySelectorAll('dialog').forEach(function (d) {
 	d.addEventListener('click', function (e) { if (e.target === d) { d.close(); } });
 });
+(function () {
+	var btn = document.getElementById('cuAddBtn'), form = document.getElementById('cuAddForm'),
+	    cancel = document.getElementById('cuCancelBtn');
+	if (!btn) { return; }
+	btn.addEventListener('click', function () { form.style.display = ''; btn.style.display = 'none'; });
+	if (cancel) { cancel.addEventListener('click', function () { form.style.display = 'none'; btn.style.display = ''; }); }
+})();
 </script>
 <br>
 <?php if (isset($message)) { echo $message; } ?>

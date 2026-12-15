@@ -207,3 +207,12 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 .admin-content .log-line { padding: 2px 0; border-bottom: 1px solid #f1f3f5; white-space: pre-wrap; word-break: break-word; }
 .admin-content .log-line:last-child { border-bottom: 0; }
 .admin-content .log-hidden { display: none; }
+
+
+/* ---- Checkboxes -------------------------------------------------------- */
+/* Bare checkboxes render at a fixed UA pixel size that ignores the fluid root
+ * font, so they look tiny on high-DPI displays. Bootstrap's .form-check-input
+ * is sized in em, so it scales with the page; nudge it a touch larger and keep
+ * it centered in its cell (the Poster Tube column cell is .text-center). */
+.admin-content input.form-check-input { width: 1.1em; height: 1.1em; margin-top: 0; vertical-align: -0.15em; cursor: pointer; }
+.admin-content th input.form-check-input { margin-left: 0.4rem; vertical-align: middle; }
