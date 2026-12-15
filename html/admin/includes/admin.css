@@ -184,3 +184,6 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 
 .admin-content .stats-dimmed { opacity: 0.45; pointer-events: none; }
 .admin-content .opm-ybox-money { font-size: 0.8rem; font-weight: 500; color: #000; margin-bottom: 6px; }
+
+.admin-content .pie-wrap { max-width: 560px; margin: 0 auto; }
+.admin-content .pie-canvas { position: relative; height: 360px; }

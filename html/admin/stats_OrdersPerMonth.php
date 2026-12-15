@@ -10,14 +10,14 @@ $max_year = (int) date('Y');
 // An explicit single-year action (reset or the top year selector / prev-next)
 // collapses the view back to a single year.
 if (isset($_GET['reset'])) { $session->set_session(array('opm_mode' => '')); }
-if (isset($_GET['year']))  { $session->set_session(array('opm_mode' => '')); }
+if (isset($_GET['year']))  { $session->set_session(array('opm_mode' => 'single')); }
 
 $year = stats_year($session, $min_year, $max_year, $max_year);
 $opm_mode = (string) $session->get_var('opm_mode');
 
-if ($opm_mode === 'avg') {
-	$init_mode = 'avg';
-	$init_years = array();
+if ($opm_mode === 'single') {
+	$init_mode = 'single';
+	$init_years = array($year);
 }
 elseif (strpos($opm_mode, ',') !== false) {
 	$init_years = array();
@@ -29,8 +29,9 @@ elseif (strpos($opm_mode, ',') !== false) {
 	else { $init_mode = 'single'; $init_years = array($year); }
 }
 else {
-	$init_mode = 'single';
-	$init_years = array($year);
+	// default (fresh / reset / 'avg') -> all-time average
+	$init_mode = 'avg';
+	$init_years = array();
 }
 
 $stats = new statistics($db, $year . '/01/01', $year . '/12/31');
@@ -82,7 +83,7 @@ $metrics = array(
 );
 
 render_stats_dashboard(array(
-	'title'        => 'Orders Per Month',
+	'title'        => 'Order Trends',
 	'period'       => (string) $year,
 	'controls'     => $controls,
 	'metrics'      => $metrics,

@@ -55,6 +55,26 @@ function stats_month($session, $default)
 	return max(1, min($m, 12));
 }
 
+// Shared breakdown-pie controls/markup for the Monthly/Fiscal/Yearly pages.
+function stats_pie_select()
+{
+	$types = array('finishoptions' => 'Finish Options', 'papertypes' => 'Paper Types', 'inches_per_papertype' => 'Inches Per Paper Type');
+	$out = "<select id='pieType' class='form-select form-select-sm' style='width:auto'>";
+	foreach ($types as $v => $l) {
+		$out .= "<option value='" . htmlspecialchars($v, ENT_QUOTES) . "'>" . htmlspecialchars($l, ENT_QUOTES) . "</option>";
+	}
+	$out .= "</select>";
+	return $out;
+}
+
+function stats_pie_html()
+{
+	return "<div class='pie-wrap'>"
+		. "<div id='pieLegend' class='opm-legend'></div>"
+		. "<div class='pie-canvas'><canvas id='pieChart' role='img' aria-label='Breakdown chart'></canvas></div>"
+		. "</div>";
+}
+
 function render_stats_dashboard(array $o)
 {
 	$h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);

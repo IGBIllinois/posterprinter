@@ -62,7 +62,7 @@ switch ($metric) {
 
 		if (isset($_GET['store'])) {
 			if (count($years) === 1) {
-				$session->set_session(array('stats_year' => (int) $years[0], 'opm_mode' => ''));
+				$session->set_session(array('stats_year' => (int) $years[0], 'opm_mode' => 'single'));
 			}
 			elseif (count($years) > 1) {
 				$session->set_session(array('opm_mode' => implode(',', $years)));
@@ -85,6 +85,26 @@ switch ($metric) {
 		}
 
 		echo json_encode(array('available' => $available, 'avg' => $avg, 'alltime' => $alltime));
+		break;
+
+	case 'breakdown':
+		$type  = isset($_GET['type']) ? $_GET['type'] : 'finishoptions';
+		$start = isset($_GET['start_date']) ? $_GET['start_date'] : '';
+		$end   = isset($_GET['end_date']) ? $_GET['end_date'] : '';
+		$s = new statistics($db, $start, $end);
+		$items = array();
+		$unit = 'orders';
+		if ($type === 'papertypes') {
+			foreach ($s->popularPaperTypes() as $r) { $items[] = array('label' => $r['paperTypes_name'], 'value' => (int) $r['count']); }
+		}
+		elseif ($type === 'inches_per_papertype') {
+			$unit = 'inches';
+			foreach ($s->paperTypesTotalInches() as $r) { $items[] = array('label' => $r['paperTypes_name'], 'value' => round((float) $r['totalLength'], 1)); }
+		}
+		else {
+			foreach ($s->popularFinishOptions() as $r) { $items[] = array('label' => $r['finishOptions_name'], 'value' => (int) $r['count']); }
+		}
+		echo json_encode(array('items' => $items, 'unit' => $unit));
 		break;
 
 	default:

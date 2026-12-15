@@ -13,13 +13,6 @@ $end_date   = $year . "/12/31";
 $url_navigation = html::get_url_navigation_year($_SERVER['PHP_SELF'], $year);
 $stats = new statistics($db, $start_date, $end_date);
 
-$graph_type = isset($_POST['graph_type']) ? $_POST['graph_type'] : 'finishoptions';
-$graph_types = array(
-	'finishoptions'        => 'Finish Options',
-	'papertypes'           => 'Paper Types',
-	'inches_per_papertype' => 'Inches Per Paper Type',
-);
-
 $self = htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES);
 
 $year_select = "<select class='form-select form-select-sm' style='width:auto' name='year' onchange='this.form.submit();'>";
@@ -42,21 +35,6 @@ $controls = "<div class='stats-controls-inner'>"
 	. $next_btn
 	. "</div>";
 
-$graph_action = htmlspecialchars($_SERVER['PHP_SELF'] . "?year=" . $year, ENT_QUOTES);
-$graph_select = "<form class='mb-0' name='selectGraph' id='selectGraph' method='post' action='$graph_action'>"
-	. "<select class='form-select form-select-sm' style='width:auto' name='graph_type' onChange='document.selectGraph.submit();'>";
-foreach ($graph_types as $value => $label) {
-	$sel = ($graph_type == $value) ? ' selected' : '';
-	$graph_select .= "<option value='" . htmlspecialchars($value, ENT_QUOTES) . "'$sel>" . htmlspecialchars($label, ENT_QUOTES) . "</option>";
-}
-$graph_select .= "</select></form>";
-
-$chart_img = "graph.php?" . http_build_query(array(
-	'graph_type' => $graph_type,
-	'start_date' => $start_date,
-	'end_date'   => $end_date,
-));
-
 $metrics = array(
 	array('label' => 'Yearly total',    'value' => '$' . $stats->pretty_cost()),
 	array('label' => 'Total orders',    'value' => $stats->orders()),
@@ -72,8 +50,14 @@ render_stats_dashboard(array(
 	'controls'     => $controls,
 	'metrics'      => $metrics,
 	'chart_title'  => 'Breakdown',
-	'chart_select' => $graph_select,
-	'chart_img'    => $chart_img,
+	'chart_select' => stats_pie_select(),
+	'chart_html'   => stats_pie_html(),
 ));
-
+?>
+<script src="includes/chart.umd.js"></script>
+<script src="includes/stats_charts.js"></script>
+<script>
+statsBreakdownPie({ endpoint: 'stats_data.php', startDate: '<?php echo $start_date; ?>', endDate: '<?php echo $end_date; ?>', type: 'finishoptions' });
+</script>
+<?php
 require_once '../includes/footer.inc.php';
