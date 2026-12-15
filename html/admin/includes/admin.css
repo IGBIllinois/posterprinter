@@ -222,3 +222,4 @@ html { font-size: clamp(16px, 0.68vw, 30px); }
 .admin-content .svc-prices { display: flex; flex-wrap: wrap; gap: 1.5rem; }
 .admin-content .svc-price { flex: 1 1 14rem; max-width: 22rem; }
 .admin-content .svc-price .form-label { font-weight: 500; margin-bottom: 0.35rem; }
+.admin-content .billing-total { font-weight: 600; color: #0d6efd; }

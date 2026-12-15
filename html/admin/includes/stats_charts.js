@@ -24,7 +24,6 @@ var STATS_COLORS = [
 var STATS_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var STATS_MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 var STATS_SELECT_BORDER = '#212529';
-var STATS_WIDTHS = { 1: '60%', 2: '74%', 3: '85%', 4: '93%', 5: '100%' };
 var STATS_FONT = 15;
 
 function statsOrdersCombined(cfg) {
@@ -79,8 +78,12 @@ function statsOrdersCombined(cfg) {
 
 	function setWidth() {
 		if (!elChartwrap) { return; }
-		var n = (mode === 'avg') ? 1 : years.length;
-		elChartwrap.style.maxWidth = STATS_WIDTHS[Math.ceil(n / 3)] || '100%';
+		// Start at about a third of the panel and grow with the number of bar
+		// groups (years) on screen, up to full width. The average and a single
+		// year sit at the ~33% floor; more years widen it toward 100%.
+		var seriesN = (mode === 'avg') ? 1 : Math.max(1, years.length);
+		var pct = Math.min(100, 33 + (seriesN - 1) * 12);
+		elChartwrap.style.maxWidth = pct + '%';
 	}
 
 	function updateTiles() {

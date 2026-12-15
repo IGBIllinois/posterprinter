@@ -200,14 +200,13 @@ $customer_comments = trim(preg_replace('/^(PI|Event|Requested pickup|Pickup type
 <tbody>
 <tr class='section-head'><th colspan='2'>
 	<div class='d-flex align-items-center justify-content-between'>
-		<span><button type='button' class='cu-collapse' id='cuCollapse' aria-expanded='true' title='Collapse section'>&#9662;</button> Comments &amp; Updates</span>
+		<span><button type='button' class='cu-collapse' id='cuCollapse' aria-expanded='false' title='Show all updates'>&#9656;</button> Comments &amp; Updates</span>
 		<button type='button' class='btn btn-primary btn-sm header-btn' id='cuAddBtn'>Add comment</button>
 	</div>
 </th></tr>
 <tr id='cuBodyRow'><td colspan='2'>
 <?php
 $cu_entries = array_reverse($order->get_status_log()); // newest first
-$cu_initial = 5;
 ?>
 	<div class='cu-wrap'>
 		<form method='post' action='<?php echo $h($_SERVER['PHP_SELF']) . '?' . $h($self_query); ?>' id='cuAddForm' class='cu-add' style='display:none'>
@@ -217,15 +216,14 @@ $cu_initial = 5;
 			<button type='submit' class='btn btn-primary btn-sm'>Save comment</button>
 			<button type='button' class='btn btn-secondary btn-sm' id='cuCancelBtn'>Cancel</button>
 		</form>
-		<div class='cu-list' id='cuList'>
+		<div class='cu-list cu-collapsed' id='cuList'>
 <?php
-$cu_i = 0;
+$cu_count = 0;
 foreach ($cu_entries as $e) {
 	$when = $h(functions::pretty_datetime($e['t'] ?? '', true));
 	$who  = $h($e['u'] ?? '');
 	$kind = $e['k'] ?? 'note';
-	$ch = ($cu_i >= $cu_initial) ? " log-hidden" : "";
-	echo "<div class='cu-entry" . $ch . "'>";
+	echo "<div class='cu-entry'>";
 	if ($kind === 'status') {
 		echo "<div class='cu-meta'>" . $when . ($who !== '' ? " &middot; " . $who : "")
 			. " &mdash; status <span class='cu-badge'>" . $h($e['f'] ?? '') . " &rarr; " . $h($e['s'] ?? '') . "</span></div>";
@@ -236,16 +234,15 @@ foreach ($cu_entries as $e) {
 		echo "<div class='cu-text'>" . nl2br($h($e['c'])) . "</div>";
 	}
 	echo "</div>";
-	$cu_i++;
+	$cu_count++;
 }
 // Baseline: the order's submission is the first status-updated point.
-$ch = ($cu_i >= $cu_initial) ? " log-hidden" : "";
-echo "<div class='cu-entry" . $ch . "'><div class='cu-meta'>" . $h(functions::pretty_datetime($order->get_time_created(), true)) . " &mdash; order submitted</div></div>";
-$cu_total = $cu_i + 1;
+echo "<div class='cu-entry'><div class='cu-meta'>" . $h(functions::pretty_datetime($order->get_time_created(), true)) . " &mdash; order submitted</div></div>";
+$cu_total = $cu_count + 1;
 ?>
 		</div>
-<?php if ($cu_total > $cu_initial) { ?>
-		<div class='mt-2'><button type='button' id='cuMore' class='btn btn-outline-secondary btn-sm'>Show more</button></div>
+<?php if ($cu_total > 1) { ?>
+		<div class='mt-2'><button type='button' id='cuToggle' class='btn btn-outline-secondary btn-sm'>Show <?php echo ($cu_total - 1); ?> more</button></div>
 <?php } ?>
 	</div>
 </td></tr>
@@ -331,6 +328,7 @@ document.querySelectorAll('.comment-toggle').forEach(function (t) {
 	.cu-collapse { border: none; background: transparent; font-size: 0.9rem; line-height: 1; cursor: pointer; color: #495057; padding: 0 0.15rem 0 0; }
 	.cu-text.cu-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.cu-entry.cu-long { background: #e7f1ff; border-color: #cfe2ff; }
+	#cuList.cu-collapsed .cu-entry:not(:first-child) { display: none; }
 
 </style>
 <script>
@@ -340,26 +338,28 @@ document.querySelectorAll('dialog').forEach(function (d) {
 });
 (function () {
 	var btn = document.getElementById('cuAddBtn'), form = document.getElementById('cuAddForm'),
-	    cancel = document.getElementById('cuCancelBtn'), bodyRow = document.getElementById('cuBodyRow'),
-	    collapse = document.getElementById('cuCollapse'), more = document.getElementById('cuMore');
-	function setOpen(open) {
-		if (bodyRow) { bodyRow.style.display = open ? '' : 'none'; }
-		if (collapse) { collapse.setAttribute('aria-expanded', open ? 'true' : 'false'); collapse.innerHTML = open ? '\u25BE' : '\u25B8'; }
-	}
+	    cancel = document.getElementById('cuCancelBtn'),
+	    collapse = document.getElementById('cuCollapse'), toggle = document.getElementById('cuToggle'),
+	    list = document.getElementById('cuList');
 	if (btn && form) {
-		btn.addEventListener('click', function () { setOpen(true); form.style.display = ''; });
+		btn.addEventListener('click', function () { form.style.display = ''; });
 		if (cancel) { cancel.addEventListener('click', function () { form.style.display = 'none'; }); }
 	}
-	if (collapse && bodyRow) {
-		collapse.addEventListener('click', function () { setOpen(bodyRow.style.display === 'none'); });
+	// The list shows only the newest entry by default; the header caret and the
+	// "Show N more / Show less" button expand it to the full history.
+	var moreLabel = toggle ? toggle.textContent : '';
+	function setExpanded(expanded) {
+		if (!list) { return; }
+		list.classList.toggle('cu-collapsed', !expanded);
+		if (collapse) { collapse.setAttribute('aria-expanded', expanded ? 'true' : 'false'); collapse.innerHTML = expanded ? '\u25BE' : '\u25B8'; }
+		if (toggle) { toggle.textContent = expanded ? 'Show less' : moreLabel; }
+		if (expanded) { processClamp(); }
 	}
-	if (more) {
-		more.addEventListener('click', function () {
-			var hidden = document.querySelectorAll('#cuList .log-hidden');
-			for (var i = 0; i < 5 && i < hidden.length; i++) { hidden[i].classList.remove('log-hidden'); }
-			if (document.querySelectorAll('#cuList .log-hidden').length === 0) { more.style.display = 'none'; }
-			processClamp();
-		});
+	if (collapse && list) {
+		collapse.addEventListener('click', function () { setExpanded(list.classList.contains('cu-collapsed')); });
+	}
+	if (toggle && list) {
+		toggle.addEventListener('click', function () { setExpanded(list.classList.contains('cu-collapsed')); });
 	}
 	// Long comments: clamp to 2 lines (auto "..."), highlight the entry while
 	// collapsed, click the text to expand/collapse. Hidden rows are processed
