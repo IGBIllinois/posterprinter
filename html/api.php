@@ -238,12 +238,12 @@ function no_service_in_window(\DateTimeImmutable $readyDate): array
     $today = new \DateTimeImmutable('today');
     $end   = $readyDate->setTime(0, 0);
     $out   = [];
-    foreach (no_service::all() as $r) {
-        $d = \DateTimeImmutable::createFromFormat('Y-m-d', $r['date']);
+    foreach (no_service::type_map() as $date => $type) {   // one (top) type per day
+        $d = \DateTimeImmutable::createFromFormat('Y-m-d', $date);
         if ($d === false) { continue; }
         $d = $d->setTime(0, 0);
         if ($d >= $today && $d <= $end) {
-            $out[] = ['date' => $r['date'], 'type' => $r['type'], 'text' => $d->format('D, M j')];
+            $out[] = ['date' => $date, 'type' => $type, 'text' => $d->format('D, M j')];
         }
     }
     return $out;
