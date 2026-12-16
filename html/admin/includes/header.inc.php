@@ -41,6 +41,7 @@
 			'index.php'                => 'Current Orders',
 			'billing.php'              => 'Billing',
 			'serviceOptions.php'       => 'Service Options',
+			'serviceCalendar.php'      => 'Service Calendar',
 			'stats.php'                => 'Statistics',
 			'stats_OrdersPerMonth.php' => 'Order Trends',
 			'log.php'                  => 'View Log',

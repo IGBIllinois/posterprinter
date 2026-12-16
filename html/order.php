@@ -176,6 +176,7 @@ require_once 'includes/header.inc.php';
 						</div>
 					</div>
 				</div>
+				<div id='pickupWarning' class='mt-2' style='display:none'></div>
 				<input type='hidden' name='pickupTier' id='pickupTier' value='standard'>
 			</td>
 		</tr>
@@ -499,6 +500,8 @@ require_once 'includes/header.inc.php';
 	// The server recomputes and revalidates at submit, so a page left open
 	// cannot submit a stale date or price.
 	var holidaySet = {};            // 'YYYY-MM-DD' => true
+	var holidayTypes = {};          // 'YYYY-MM-DD' => 'Holiday' | 'Maintenance' | 'No Service'
+	var standardAffected = [];      // no-service days that delay a Standard order
 	var pickupTier = 'standard';
 
 	// 'YYYY-MM-DD' -> 'Mon, Dec 15'
@@ -515,6 +518,20 @@ require_once 'includes/header.inc.php';
 	}
 
 	// Highlights the chosen column and shows the rush fee row only for rush.
+	// Warn only when a Standard order is pushed later by a no-service day.
+	function renderPickupWarning(tier) {
+		var box = $id('pickupWarning');
+		if (!box) { return; }
+		if (tier !== 'standard' || !standardAffected.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+		var days = standardAffected.map(function (n) { return n.text + ' (' + n.type + ')'; }).join(', ');
+		var verb = standardAffected.length > 1 ? 'fall' : 'falls';
+		var plural = standardAffected.length > 1 ? 's.' : '.';
+		box.innerHTML = "<div class='alert alert-warning mb-0'>Heads up: " + days + " " + verb +
+			" within the standard turnaround, so a standard order is delayed. The Ready-by time above already accounts for the closure" + plural +
+			" Rush or a scheduled pickup may suit you better.</div>";
+		box.style.display = '';
+	}
+
 	function selectTier(tier) {
 		pickupTier = tier;
 		$id('pickupTier').value = tier;
@@ -524,6 +541,7 @@ require_once 'includes/header.inc.php';
 			el.setAttribute('aria-pressed', on ? 'true' : 'false');
 		});
 		$id('rushOrderRow').style.display = (tier === 'rush') ? 'table-row' : 'none';
+		renderPickupWarning(tier);
 	}
 
 	async function loadCalendar() {
@@ -531,6 +549,8 @@ require_once 'includes/header.inc.php';
 		if (!r.success) throw new Error('Could not load pickup dates.');
 		holidaySet = {};
 		(r.holidays || []).forEach(function (h) { holidaySet[h] = true; });
+		holidayTypes = r.holidayTypes || {};
+		standardAffected = (r.standard && r.standard.affected) || [];
 		$id('rushReady').textContent = r.rush.text;
 		$id('standardReady').textContent = r.standard.text;
 		$('#pickupDate').datepicker('option', 'minDate', $.datepicker.parseDate('yy-mm-dd', r.scheduledMin));
@@ -541,7 +561,11 @@ require_once 'includes/header.inc.php';
 	$('#pickupDate').datepicker({
 		dateFormat: 'yy-mm-dd',
 		beforeShowDay: function (date) {
-			return isBusinessDay(date) ? [true, '', ''] : [false, '', 'Closed'];
+			var iso = $.datepicker.formatDate('yy-mm-dd', date);
+			if (holidaySet[iso]) { return [false, 'no-service-day', holidayTypes[iso] || 'No Service']; }
+			var dow = date.getDay();
+			if (dow === 0 || dow === 6) { return [false, '', 'Closed']; }
+			return [true, '', ''];
 		},
 		onSelect: function (iso) {
 			selectTier('scheduled');

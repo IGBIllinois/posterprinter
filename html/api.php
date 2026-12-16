@@ -48,9 +48,10 @@ const RUSH_BUSINESS_HOURS           = 8;      // rush turnaround     = 1 print d
 const BUSINESS_START_HOUR           = 8;      // 8:00 am
 const BUSINESS_END_HOUR             = 16;     // 4:00 pm - print day ends; ready-by cap
 const BUSINESS_END_MINUTE           = 0;
-const HOLIDAYS                      = [
-    // 'YYYY-MM-DD' - university no-service days, to be supplied
-];
+// No-service days (holidays, maintenance, closures) are stored via the
+// no_service class (a small JSON file), not hardcoded here. is_business_day()
+// reads them, so every turnaround calculation and the scheduled-pickup
+// calendar exclude them automatically. Managed on the admin Service Calendar.
 const SAME_DAY_CONTACT              = 'help@igb.illinois.edu';
 const CALENDAR_DAYS_AHEAD           = 120;    // how far ahead a scheduled pickup can be chosen
 const DIMENSION_DETECTABLE_EXTS     = ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'pptx'];
@@ -165,7 +166,7 @@ function extract_dimensions(string $path, string $ext): ?array
 // ---------------------------------------------------------------
 function is_business_day(\DateTimeImmutable $d): bool
 {
-    return (int) $d->format('N') <= 5 && !in_array($d->format('Y-m-d'), HOLIDAYS, true);
+    return (int) $d->format('N') <= 5 && !in_array($d->format('Y-m-d'), no_service::dates(), true);
 }
 
 function add_business_hours(\DateTimeImmutable $start, float $hours): \DateTimeImmutable
@@ -228,6 +229,24 @@ function standard_ready(): \DateTimeImmutable
 function ready_text(\DateTimeImmutable $d): string
 {
     return $d->format('g:i A') . ' on ' . $d->format('D, M j');
+}
+
+// No-service days (with type) from today through a ready date - i.e. closures
+// that push a turnaround later. Used to warn about a delayed Standard order.
+function no_service_in_window(\DateTimeImmutable $readyDate): array
+{
+    $today = new \DateTimeImmutable('today');
+    $end   = $readyDate->setTime(0, 0);
+    $out   = [];
+    foreach (no_service::all() as $r) {
+        $d = \DateTimeImmutable::createFromFormat('Y-m-d', $r['date']);
+        if ($d === false) { continue; }
+        $d = $d->setTime(0, 0);
+        if ($d >= $today && $d <= $end) {
+            $out[] = ['date' => $r['date'], 'type' => $r['type'], 'text' => $d->format('D, M j')];
+        }
+    }
+    return $out;
 }
 
 function valid_tier(string $tier): bool
@@ -443,10 +462,12 @@ case 'calendar':
     respond([
         'success'      => true,
         'rush'         => ['date' => $rush->format('Y-m-d'), 'text' => ready_text($rush)],
-        'standard'     => ['date' => $std->format('Y-m-d'),  'text' => ready_text($std)],
+        'standard'     => ['date' => $std->format('Y-m-d'),  'text' => ready_text($std),
+                           'affected' => no_service_in_window($std)],
         'scheduledMin' => scheduled_min_date()->format('Y-m-d'),
         'lastDate'     => (new \DateTimeImmutable('today'))->modify('+' . CALENDAR_DAYS_AHEAD . ' days')->format('Y-m-d'),
-        'holidays'     => array_values(HOLIDAYS),
+        'holidays'     => no_service::dates(),
+        'holidayTypes' => no_service::type_map(),
         'rushCost'     => rush_order::getRushOrderCost($db),
     ]);
 
