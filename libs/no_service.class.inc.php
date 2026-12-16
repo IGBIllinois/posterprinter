@@ -19,7 +19,11 @@ class no_service {
 
 	/** Full path to the JSON store (same writable, persistent dir as uploads). */
 	private static function path() {
-		return rtrim(settings::get_poster_dir(), '/') . '/no_service.json';
+		// POSTER_DIR is a relative name ("posters"); resolve it against the
+		// project root the way the rest of the app does, so the path is correct
+		// no matter the caller's working directory (admin pages run from
+		// html/admin, the public order flow from html).
+		return dirname(__DIR__) . '/' . trim(settings::get_poster_dir(), '/') . '/no_service.json';
 	}
 
 	/**

@@ -15,11 +15,14 @@ if (isset($_POST['addNoService'])) {
 	csrf_check($session);
 	$date = trim((string) ($_POST['date'] ?? ''));
 	$type = (string) ($_POST['type'] ?? no_service::TYPES[0]);
-	if (no_service::add($date, $type)) {
+	if (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)) {
+		$message = functions::alert("Please choose a valid date.", 0);
+	} elseif (no_service::add($date, $type)) {
 		$log->send_log("No-service day added: " . $date . " (" . $type . ") by " . $session->get_var('username'));
 		header("Location: " . $_SERVER['PHP_SELF']); exit;
+	} else {
+		$message = functions::alert("Couldn't save the day - the posters directory may not be writable. Please contact the administrator.", 0);
 	}
-	$message = functions::alert("Please choose a valid date.", 0);
 }
 elseif (isset($_POST['removeNoService'])) {
 	csrf_check($session);
