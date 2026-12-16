@@ -77,7 +77,6 @@
 	function renderWeek(weekDates, ranges, bd, curMonth) {
 		var week = document.createElement('div'); week.className = 'cal-week';
 		var ws = weekDates[0], we = weekDates[6];
-		var zoomInWeek = state.zoom && weekDates.indexOf(state.zoom) >= 0;
 
 		// range -> segments within this week, with lanes
 		var segs = [];
@@ -101,7 +100,7 @@
 			if (dd.getMonth() + 1 !== curMonth) { day.className += ' other-month'; }
 			if (diso === D.today) { day.className += ' is-today'; }
 			day.dataset.date = diso;
-			day.style.minHeight = Math.max(6.5, 1.6 + (zoomInWeek ? 0 : reserved) + 0.5) + 'rem';
+			day.style.minHeight = Math.max(6.5, 1.6 + reserved + 0.5) + 'rem';
 
 			var num = document.createElement('span'); num.className = 'cal-day-num'; num.textContent = dd.getDate();
 			day.appendChild(num);
@@ -110,8 +109,10 @@
 			week.appendChild(day);
 		});
 
-		// bar layer (hidden while a day in this week is zoomed)
-		if (!zoomInWeek) {
+		// Bar layer always draws. A zoomed day (z-index 30) sits above the bars
+		// and covers only its own column, so the rest of the week's range bars stay
+		// visible behind the popped-out day instead of vanishing with it.
+		{
 			var layer = document.createElement('div'); layer.className = 'cal-bars'; layer.style.height = reserved + 'rem';
 			segs.forEach(function (sg) {
 				if (sg.lane >= MAX_LANES) { return; }
