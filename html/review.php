@@ -166,10 +166,11 @@ $rv_is_rush  = (($o['rushOrderName'] ?? '') === 'Yes');
 <div class='review-actions'>
 	<form method='post' action='review.php?session=<?php echo urlencode($_GET['session'] ?? ''); ?>'>
 		<input type='hidden' name='token' value='<?php echo $e($token); ?>'>
-		<a class='btn btn-secondary' role='button' href='order.php?session=<?php echo urlencode($_GET['session'] ?? ''); ?>'>&laquo; Previous Page</a>
+		<a class='btn btn-secondary' role='button' id='reviewPrev' href='order.php?session=<?php echo urlencode($_GET['session'] ?? ''); ?>'>&laquo; Previous Page</a>
 		<button class='btn btn-warning' type='submit' name='cancel'>Cancel Order</button>
-		<button class='btn btn-primary' type='submit' name='confirm'>Submit Order</button>
+		<button class='btn btn-primary' type='submit' name='confirm' id='reviewSubmit'>Submit Order</button>
 	</form>
+	<div id='reviewGuard' class='mt-2'></div>
 </div>
 </div>
 <div class='split-preview'>
@@ -252,6 +253,43 @@ document.querySelectorAll('.comment-toggle').forEach(function (t) {
 	box.addEventListener('click', toggle);
 	preview.addEventListener('click', toggle);
 });
+</script>
+
+<script>
+// Live no-service guard: a closure added while this review page is open makes
+// the staged pickup date unavailable. Gray Submit, warn, and route the user
+// back to re-pick. (A confirm that slips through still completes by design;
+// the admin is warned via the overlap modal.)
+(function () {
+	var REVIEW_DATE = <?php echo json_encode((string) ($o['pickupDate'] ?? '')); ?>;
+	var SID = <?php echo json_encode((string) ($_GET['session'] ?? '')); ?>;
+	if (!REVIEW_DATE) { return; }
+	var btn = document.getElementById('reviewSubmit');
+	var prev = document.getElementById('reviewPrev');
+	var guard = document.getElementById('reviewGuard');
+	var baseHref = prev ? prev.getAttribute('href') : '';
+	function setBlocked(blocked) {
+		if (btn) { btn.disabled = blocked; }
+		if (prev) { prev.setAttribute('href', baseHref + (blocked ? ((baseHref.indexOf('?') >= 0 ? '&' : '?') + 'reselect=1') : '')); }
+		if (guard) { guard.innerHTML = blocked
+			? "<div class='alert alert-warning mb-0'>Warning: your selected pickup date is no longer available. Please return to the previous page to review changes.</div>"
+			: ''; }
+	}
+	function check() {
+		var fd = new FormData();
+		fd.append('action', 'noservice');
+		fd.append('session', SID);
+		fetch('api.php', { method: 'POST', body: fd })
+			.then(function (r) { return r.json(); })
+			.then(function (r) {
+				if (!r || !r.success || !Array.isArray(r.dates)) { return; }
+				setBlocked(r.dates.indexOf(REVIEW_DATE) >= 0);
+			})
+			.catch(function () {});
+	}
+	check();
+	setInterval(check, 60000);
+})();
 </script>
 
 <?php require_once 'includes/footer.inc.php'; ?>

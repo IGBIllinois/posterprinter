@@ -472,6 +472,18 @@ case 'calendar':
     ]);
 
 // ----------------------------------------------------------
+case 'noservice':
+// ----------------------------------------------------------
+    // Light poll for the live order-flow guards: just the current no-service
+    // days and their types, so an open order/review page can notice a closure
+    // added after the page loaded.
+    respond([
+        'success' => true,
+        'dates'   => no_service::dates(),
+        'types'   => no_service::type_map(),
+    ]);
+
+// ----------------------------------------------------------
 case 'pickupinfo':
 // ----------------------------------------------------------
     // Authoritative ready-by for a chosen tier. Used when a scheduled date is

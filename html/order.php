@@ -176,6 +176,7 @@ require_once 'includes/header.inc.php';
 						</div>
 					</div>
 				</div>
+				<div id='pickupGuard' class='mt-2' style='display:none'></div>
 				<div id='pickupWarning' class='mt-2' style='display:none'></div>
 				<input type='hidden' name='pickupTier' id='pickupTier' value='standard'>
 			</td>
@@ -556,11 +557,16 @@ require_once 'includes/header.inc.php';
 		});
 		$id('rushOrderRow').style.display = (tier === 'rush') ? 'table-row' : 'none';
 		renderPickupWarning(tier);
+		if (tier !== 'scheduled') { reselectActive = false; }
+		nsEvaluate();
 	}
 
+	var CAL = null;
+	var reselectActive = /[?&]reselect=1/.test(location.search);
 	async function loadCalendar() {
 		var r = await api('calendar', new FormData());
 		if (!r.success) throw new Error('Could not load pickup dates.');
+		CAL = r;
 		holidaySet = {};
 		(r.holidays || []).forEach(function (h) { holidaySet[h] = true; });
 		holidayTypes = r.holidayTypes || {};
@@ -569,8 +575,40 @@ require_once 'includes/header.inc.php';
 		$id('standardReady').textContent = r.standard.text;
 		$('#pickupDate').datepicker('option', 'minDate', $.datepicker.parseDate('yy-mm-dd', r.scheduledMin));
 		$('#pickupDate').datepicker('option', 'maxDate', $.datepicker.parseDate('yy-mm-dd', r.lastDate));
+		try { $('#pickupDate').datepicker('refresh'); } catch (e) {}
 		return r;
 	}
+
+	// ---- live no-service guard: notice a closure added after page load ----
+	var nsTimer = null;
+	function nsResolvedDate() {
+		if (pickupTier === 'rush') { return (CAL && CAL.rush) ? CAL.rush.date : null; }
+		if (pickupTier === 'standard') { return (CAL && CAL.standard) ? CAL.standard.date : null; }
+		if (pickupTier === 'scheduled') { return $id('pickupDate').value || null; }
+		return null;
+	}
+	function nsShowGuard(msg) {
+		var g = $id('pickupGuard'); if (!g) { return; }
+		if (msg) { g.innerHTML = "<div class='alert alert-danger mb-0'>" + msg + "</div>"; g.style.display = ''; }
+		else { g.innerHTML = ''; g.style.display = 'none'; }
+	}
+	// Only a scheduled pick can land on a newly-closed day; rush/standard always
+	// resolve to a valid business day (the server skips closures).
+	function nsEvaluate() {
+		var d = nsResolvedDate();
+		var closed = (pickupTier === 'scheduled') && d && !!holidaySet[d];
+		$id('submitOrder').disabled = closed || reselectActive;
+		if (closed) { nsShowGuard('That pickup day is no longer available \u2014 please pick a new day.'); }
+		else if (reselectActive) { nsShowGuard('The selected days are no longer available; please select a new Pickup day for your order.'); }
+		else { nsShowGuard(''); }
+		return closed;
+	}
+	async function nsRevalidate() {
+		try { await loadCalendar(); } catch (e) { return; }
+		renderPickupWarning(pickupTier);
+		nsEvaluate();
+	}
+	function nsStartTimer() { if (!nsTimer) { nsTimer = setInterval(nsRevalidate, 60000); } }
 
 	$('#pickupDate').datepicker({
 		dateFormat: 'yy-mm-dd',
@@ -588,6 +626,18 @@ require_once 'includes/header.inc.php';
 			selectTier('scheduled');
 			$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(iso);
 			showMessage('');
+			nsRevalidate().then(function () {
+				if (holidaySet[iso]) {
+					$id('pickupDate').value = '';
+					try { $('#pickupDate').datepicker('setDate', null); } catch (e) {}
+					$id('scheduledReady').textContent = '';
+					nsShowGuard('That day is no longer available \u2014 please re-select a new pickup day.');
+					$id('submitOrder').disabled = true;
+				} else {
+					reselectActive = false;
+					nsEvaluate();
+				}
+			});
 		}
 	});
 
@@ -596,7 +646,7 @@ require_once 'includes/header.inc.php';
 		function choose() {
 			if (el.dataset.tier === 'scheduled') {
 				selectTier('scheduled');
-				$('#pickupDate').focus();                   // opens the datepicker
+				nsRevalidate().then(function () { $('#pickupDate').focus(); });   // refresh closures, then open
 			} else {
 				selectTier(el.dataset.tier);
 			}
@@ -616,6 +666,8 @@ require_once 'includes/header.inc.php';
 			$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(PREFILL.pickupDate);
 		}
 		selectTier((PREFILL && PREFILL.pickupTier) ? PREFILL.pickupTier : 'standard');
+		nsEvaluate();
+		nsStartTimer();
 	}).catch(function (err) { showMessage(alertBox(err.message)); });
 
 	// ---- CFOP auto-advance ----------------------------------------------
@@ -648,6 +700,10 @@ require_once 'includes/header.inc.php';
 			showMessage(alertBox(errors.join('<br>')));
 			return;
 		}
+
+		// Final live no-service check: a closure may have been added moments ago.
+		await nsRevalidate();
+		if (nsEvaluate()) { return; }   // selected day is now closed; guard shown, Next disabled
 
 		submitting = true;
 		$id('submitOrder').disabled = true;
