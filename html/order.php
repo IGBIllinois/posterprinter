@@ -63,10 +63,8 @@ require_once 'includes/header.inc.php';
 <fieldset id='poster_field'>
 <div class='row'>
 	<table class='table table-bordered table-sm'>
-		<thead class='table-dark'>
+		<thead>
 		<tr><th colspan='2'>Poster File</th></tr>
-		<tr><td colspan='2'><em>Upload your poster file (Max <?php echo ini_get('post_max_size'); ?>).
-		Dimensions are detected automatically from the file.</em></td></tr>
 		</thead>
 		<tr>
 			<td class='text-end' style='vertical-align:middle; width:25%;'>File</td>
@@ -113,32 +111,18 @@ require_once 'includes/header.inc.php';
 <div id='optionsSection' style='display:none;'>
 <div class='row'>
 	<table class='table table-bordered table-sm table-hover'>
-		<thead class='table-dark'>
+		<thead>
 		<tr><th colspan='4'>Paper Types</th></tr>
-		<tr><td colspan='4'><em>Please choose a paper type for your poster.
-		Papers narrower than your poster's smaller dimension are not shown.</em></td></tr>
 		<tr><th class='text-end'>$ / inch</th><th>Paper Type</th><th>Max Width</th><th></th></tr>
 		</thead>
 		<tbody id='paperTypesBody'></tbody>
 	</table>
 </div>
 <div class='row'>
-	<table class='table table-bordered table-sm table-hover'>
-		<thead class='table-dark'>
-		<tr><th colspan='3'>Finish Options</th></tr>
-		<tr><td colspan='3'><em>Please choose a finish option for your poster.  The cost is a flat rate.</em></td></tr>
-		</thead>
-		<tbody id='finishOptionsBody'></tbody>
-	</table>
-</div>
-<div class='row'>
 	<table class='table table-bordered table-sm'>
-		<thead class='table-dark'>
+		<thead>
 		<tr><th colspan='3'>Other Options</th></tr>
-		<tr><td colspan='3'><em>Choose a pickup option. <strong>Standard</strong> is ready in about three business days.
-		<strong>Rush</strong> is ready in one business day and a rush fee applies. <strong>Scheduled</strong> lets you pick a
-		later day. Pickup hours are Mon&ndash;Fri, 8am&ndash;4:30pm, excluding weekends and holidays.
-		For a same-day request email <a href='mailto:help@igb.illinois.edu'>help@igb.illinois.edu</a> and we will try to accommodate.</em></td></tr>
+		<tr><td colspan='3'><em>Choose a pickup option. Pickup hours are Mon&ndash;Fri, 8am&ndash;4:30pm, excluding weekends and holidays.</em></td></tr>
 		</thead>
 		<tbody>
 		<tr>
@@ -193,7 +177,7 @@ require_once 'includes/header.inc.php';
 
 <div class='row'>
 	<table class='table table-bordered table-sm'>
-		<thead class='table-dark'>
+		<thead>
 		<tr><th colspan='2'>Required Information</th></tr>
 		<tr><td colspan='2'><em>Please fill in the following information.</em></td></tr>
 		</thead>
@@ -414,12 +398,10 @@ require_once 'includes/header.inc.php';
 			}
 			showMessage('');
 			renderPaperTypes(r.paperTypes);
-			renderFinishOptions(r.finishOptions);
 			$id('posterTubeCost').textContent = '$' + r.posterTubeCost;
 			$id('rushOrderCost').textContent = '$' + r.rushOrderCost;
 			$id('optionsSection').style.display = 'block';
 			optionsLoadedFor = key;
-			applyLaminationRule();
 			return true;
 		} catch (err) {
 			showMessage(alertBox(err.message));
@@ -445,56 +427,9 @@ require_once 'includes/header.inc.php';
 			radio.name = 'paperTypesId';
 			radio.value = p.id;
 			radio.checked = p.isDefault;
-			radio.dataset.restrictLamination = p.restrictLamination ? '1' : '0';
-			radio.addEventListener('change', applyLaminationRule);
 			tr.children[3].appendChild(radio);
 			body.appendChild(tr);
 		});
-	}
-
-	function renderFinishOptions(list) {
-		var body = $id('finishOptionsBody');
-		body.innerHTML = '';
-		list.forEach(function (f) {
-			var tr = document.createElement('tr');
-			tr.innerHTML =
-				"<td class='text-end' style='width:15%'></td>" +
-				"<td></td>" +
-				"<td style='width:10%'></td>";
-			tr.children[0].textContent = '$' + f.cost;
-			tr.children[1].textContent = f.name;
-			var radio = document.createElement('input');
-			radio.type = 'radio';
-			radio.name = 'finishOptionsId';
-			radio.value = f.id;
-			radio.checked = f.isDefault;
-			radio.dataset.isLamination = f.isLamination ? '1' : '0';
-			radio.dataset.isNone = f.isNone ? '1' : '0';
-			tr.children[2].appendChild(radio);
-			body.appendChild(tr);
-		});
-	}
-
-	function applyLaminationRule() {
-		var paper = document.querySelector("input[name='paperTypesId']:checked");
-		var restrict = paper && paper.dataset.restrictLamination === '1';
-		document.querySelectorAll("input[name='finishOptionsId']").forEach(function (radio) {
-			var row = radio.closest('tr');
-			if (restrict && radio.dataset.isLamination === '1') {
-				if (radio.checked) radio.checked = false;
-				radio.disabled = true;
-				row.style.opacity = '0.5';
-				row.style.cursor = 'not-allowed';
-			} else {
-				radio.disabled = false;
-				row.style.opacity = '1';
-				row.style.cursor = 'default';
-			}
-		});
-		if (restrict && !document.querySelector("input[name='finishOptionsId']:checked")) {
-			var none = document.querySelector("input[name='finishOptionsId'][data-is-none='1']");
-			if (none) none.checked = true;
-		}
 	}
 
 	// ---- pickup: Rush / Standard / Scheduled (server computes the dates) --
@@ -546,7 +481,7 @@ require_once 'includes/header.inc.php';
 		});
 		var parts = ranges.map(function (r) { return nsRangeLabel(r) + ' (' + r.type + ')'; });
 		box.innerHTML = "<div class='alert alert-warning mb-0'>Heads up: " + parts.join(', ') +
-			" overlaps the standard turnaround, so a standard order is delayed. The Ready-by time above already accounts for it \u2014 Rush or a scheduled pickup may suit you better.</div>";
+			" delays standard orders \u2014 the Ready-by time reflects it. Rush or scheduled may be faster.</div>";
 		box.style.display = '';
 	}
 
@@ -695,9 +630,7 @@ require_once 'includes/header.inc.php';
 			errors.push('Please enter a complete CFOP number.');
 		}
 		var paper = document.querySelector("input[name='paperTypesId']:checked");
-		var finish = document.querySelector("input[name='finishOptionsId']:checked");
 		if (!paper) errors.push('Please select a paper type.');
-		if (!finish) errors.push('Please select a finish option.');
 
 		if (errors.length) {
 			showMessage(alertBox(errors.join('<br>')));
@@ -715,7 +648,6 @@ require_once 'includes/header.inc.php';
 		var fd = new FormData();
 		fd.append('dimensionsConfirmed', '1');
 		fd.append('paperTypesId', paper.value);
-		fd.append('finishOptionsId', finish.value);
 		fd.append('posterTube', $id('posterTube').checked ? '1' : '0');
 		fd.append('pickupTier', pickupTier);
 		fd.append('pickupDate', $id('pickupDate').value);   // used only when tier is scheduled
@@ -761,9 +693,6 @@ require_once 'includes/header.inc.php';
 
 		var paper = document.querySelector("input[name='paperTypesId'][value='" + PREFILL.paperTypesId + "']");
 		if (paper) { paper.checked = true; }
-		applyLaminationRule();
-		var finish = document.querySelector("input[name='finishOptionsId'][value='" + PREFILL.finishOptionsId + "']");
-		if (finish && !finish.disabled) { finish.checked = true; }
 
 		$id('posterTube').checked = PREFILL.posterTube == 1;
 		['name', 'email', 'additional_emails', 'activityCode', 'comments', 'pi', 'event'].forEach(function (k) {

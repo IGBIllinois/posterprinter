@@ -616,6 +616,17 @@ case 'submit':
     $validPapers   = array_column(functions::getValidPaperTypes($db, $w, $l), 'name', 'id');
     $validFinishes = array_column(functions::getValidFinishOptions($db, $w, $l), 'name', 'id');
 
+    // The user order form no longer shows a finish selector (lamination is the
+    // only finish and is being retired). Default to the "None" finish so every
+    // order still carries a valid finish; the finish rows stay in the DB for
+    // admin, stats, and a future re-introduction.
+    if ($finishOptionsId === 0) {
+        foreach (array_keys($validFinishes) as $fid) {
+            if (rules::finish_is_none((int) $fid)) { $finishOptionsId = (int) $fid; break; }
+        }
+        if ($finishOptionsId === 0 && $validFinishes) { $finishOptionsId = (int) array_key_first($validFinishes); }
+    }
+
     if (!isset($validPapers[$paperTypesId])) {
         $errors[] = 'Please select a valid paper type';
     }
