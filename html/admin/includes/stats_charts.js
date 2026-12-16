@@ -426,10 +426,23 @@ function statsCombinedStatistics(cfg) {
 			if (nodata) { nodata.style.display = 'none'; }
 			var total = items.reduce(function (s, it) { return s + it.value; }, 0);
 			var colors = items.map(function (_, i) { return STATS_COLORS[i % STATS_COLORS.length]; });
-			legend.innerHTML = items.map(function (it, i) {
-				var pct = total ? Math.round(it.value / total * 100) : 0;
-				return "<span class='opm-legend-item'><span class='opm-swatch' style='background:" + colors[i] + "'></span>" + it.label + " - " + fmtType(it.value, unit) + " (" + pct + "%)</span>";
-			}).join('');
+			if (type === 'papertypes') {
+				// Combined Paper Types legend: one row per paper type with inches
+				// printed, order count, and share of orders.
+				legend.innerHTML = "<table class='opm-legend-table'><thead><tr><th>Paper Type</th><th>Inches</th><th>Orders</th><th>%</th></tr></thead><tbody>"
+					+ items.map(function (it, i) {
+						var pct = total ? Math.round(it.value / total * 100) : 0;
+						return "<tr><td><span class='opm-swatch' style='background:" + colors[i] + "'></span>" + it.label + "</td>"
+							+ "<td class='num'>" + Number(it.inches || 0).toLocaleString() + "\"</td>"
+							+ "<td class='num'>" + it.value + "</td>"
+							+ "<td class='num'>" + pct + "%</td></tr>";
+					}).join('') + "</tbody></table>";
+			} else {
+				legend.innerHTML = items.map(function (it, i) {
+					var pct = total ? Math.round(it.value / total * 100) : 0;
+					return "<span class='opm-legend-item'><span class='opm-swatch' style='background:" + colors[i] + "'></span>" + it.label + " - " + fmtType(it.value, unit) + " (" + pct + "%)</span>";
+				}).join('');
+			}
 			charts[key] = new Chart(document.getElementById('pie-' + key), {
 				type: 'doughnut',
 				data: { labels: items.map(function (it) { return it.label; }), datasets: [{ data: items.map(function (it) { return it.value; }), backgroundColor: colors, borderColor: '#fff', borderWidth: 2 }] },

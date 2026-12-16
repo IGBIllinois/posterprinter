@@ -14,11 +14,11 @@ if (isset($_GET['reset'])) {
 	$session->set_session(array('stats_type' => '', 'stats_sel' => '', 'stats_my' => '', 'stats_mm' => '', 'stats_yy' => '', 'stats_fy' => ''));
 }
 
-$types_valid = array('finishoptions', 'papertypes', 'inches_per_papertype');
+$types_valid = array('finishoptions', 'papertypes');
 $sels_valid  = array('monthly', 'yearly', 'fiscal');
 
 $init_type = $session->get_var('stats_type');
-if (!in_array($init_type, $types_valid, true)) { $init_type = 'finishoptions'; }
+if (!in_array($init_type, $types_valid, true)) { $init_type = 'papertypes'; }
 $init_sel = $session->get_var('stats_sel');
 if (!in_array($init_sel, $sels_valid, true)) { $init_sel = 'monthly'; }
 
@@ -33,7 +33,7 @@ $init_fy = $clamp_year($session->get_var('stats_fy'), $min_year, $fiscal_max, $f
 // restored/selected period on load.
 $stats = new statistics($db, date('Y-m-01'), date('Y-m-t'));
 
-$type_labels = array('finishoptions' => 'Finish Options', 'papertypes' => 'Paper Types', 'inches_per_papertype' => 'Inches Per Paper Type');
+$type_labels = array('finishoptions' => 'Finish Options', 'papertypes' => 'Paper Types');
 $type_options = '';
 foreach ($type_labels as $v => $l) {
 	$sel = ($v === $init_type) ? ' selected' : '';

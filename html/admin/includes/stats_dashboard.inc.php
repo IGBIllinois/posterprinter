@@ -58,7 +58,7 @@ function stats_month($session, $default)
 // Shared breakdown-pie controls/markup for the Monthly/Fiscal/Yearly pages.
 function stats_pie_select()
 {
-	$types = array('finishoptions' => 'Finish Options', 'papertypes' => 'Paper Types', 'inches_per_papertype' => 'Inches Per Paper Type');
+	$types = array('finishoptions' => 'Finish Options', 'papertypes' => 'Paper Types');
 	$out = "<select id='pieType' class='form-select form-select-sm' style='width:auto'>";
 	foreach ($types as $v => $l) {
 		$out .= "<option value='" . htmlspecialchars($v, ENT_QUOTES) . "'>" . htmlspecialchars($l, ENT_QUOTES) . "</option>";

@@ -90,18 +90,22 @@ switch ($metric) {
 		break;
 
 	case 'breakdown':
-		$type  = isset($_GET['type']) ? $_GET['type'] : 'finishoptions';
+		$type  = isset($_GET['type']) ? $_GET['type'] : 'papertypes';
+		if ($type === 'inches_per_papertype') { $type = 'papertypes'; } // merged into Paper Types
 		$start = isset($_GET['start_date']) ? $_GET['start_date'] : '';
 		$end   = isset($_GET['end_date']) ? $_GET['end_date'] : '';
 		$s = new statistics($db, $start, $end);
 		$items = array();
 		$unit = 'orders';
 		if ($type === 'papertypes') {
-			foreach ($s->popularPaperTypes() as $r) { $items[] = array('label' => $r['paperTypes_name'], 'value' => (int) $r['count']); }
-		}
-		elseif ($type === 'inches_per_papertype') {
-			$unit = 'inches';
-			foreach ($s->paperTypesTotalInches() as $r) { $items[] = array('label' => $r['paperTypes_name'], 'value' => round((float) $r['totalLength'], 1)); }
+			// Same doughnut (slices = paper types by order count); the legend also
+			// carries inches so the client can render the combined table.
+			$inches = array();
+			foreach ($s->paperTypesTotalInches() as $r) { $inches[$r['paperTypes_name']] = round((float) $r['totalLength'], 1); }
+			foreach ($s->popularPaperTypes() as $r) {
+				$name = $r['paperTypes_name'];
+				$items[] = array('label' => $name, 'value' => (int) $r['count'], 'inches' => isset($inches[$name]) ? $inches[$name] : 0);
+			}
 		}
 		else {
 			foreach ($s->popularFinishOptions() as $r) { $items[] = array('label' => $r['finishOptions_name'], 'value' => (int) $r['count']); }
@@ -124,9 +128,9 @@ switch ($metric) {
 		break;
 
 	case 'store_stats':
-		$types_valid = array('finishoptions', 'papertypes', 'inches_per_papertype');
+		$types_valid = array('finishoptions', 'papertypes');
 		$sels_valid  = array('monthly', 'yearly', 'fiscal');
-		$t = (isset($_GET['type']) && in_array($_GET['type'], $types_valid, true)) ? $_GET['type'] : 'finishoptions';
+		$t = (isset($_GET['type']) && in_array($_GET['type'], $types_valid, true)) ? $_GET['type'] : 'papertypes';
 		$sel = (isset($_GET['selected']) && in_array($_GET['selected'], $sels_valid, true)) ? $_GET['selected'] : 'monthly';
 		$session->set_session(array(
 			'stats_type' => $t,
