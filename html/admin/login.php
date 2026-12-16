@@ -14,7 +14,7 @@
 
 require_once 'includes/main.inc.php';
 
-$session = new \IGBIllinois\session(settings::get_session_name());
+$session = new \IGBIllinois\session(settings::get_admin_session_name());
 $message = "";
 if (isset($_GET['expired'])) {
         $message = "<div class='alert alert-warning' role='alert'>Your session expired or the form was out of date. Please log in again.</div>";

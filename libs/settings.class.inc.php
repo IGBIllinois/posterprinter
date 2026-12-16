@@ -160,6 +160,13 @@ class settings {
 		}
 		return "posterprinter";
 	}
+
+	// Admin pages use a distinct session (cookie) from the public order flow,
+	// so the two never share state in one browser: an admin action can't knock
+	// out a shopper's session and vice versa. Derived from the public name.
+	public static function get_admin_session_name() {
+		return self::get_session_name() . "_admin";
+	}
 	public static function get_twig_dir() {
 		$dir = dirname(__DIR__) . "/" . TWIG_DIR;
 		return $dir;
