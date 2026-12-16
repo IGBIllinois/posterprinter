@@ -266,7 +266,10 @@ require_once 'includes/header.inc.php';
 	.pickup-body { padding: 0.6rem; text-align: center; min-height: 4.5rem; display: flex; flex-direction: column;
 		align-items: center; justify-content: center; gap: 0.3rem; }
 	.pickup-ready { font-size: 0.9rem; }
-	.ui-datepicker td.no-service-day span, .ui-datepicker td.no-service-day a { background:#f8d7da !important; color:#842029 !important; border:1px solid #f1aeb5 !important; cursor:help; }
+	/* jQuery UI marks unselectable days ui-state-disabled (opacity .35), which
+	   washes the red out to near-invisible; override it so closures read clearly. */
+	.ui-datepicker td.no-service-day { opacity: 1 !important; }
+	.ui-datepicker td.no-service-day span, .ui-datepicker td.no-service-day a { background:#f8d7da !important; color:#842029 !important; border:1px solid #f1aeb5 !important; opacity:1 !important; cursor:help; }
 	.pickup-sub { font-size: 0.78rem; color: #6c757d; }
 	.pickup-sub.pickup-fee { color: #b02a37; }
 	/* Calendar box with a right-aligned icon inside. */
