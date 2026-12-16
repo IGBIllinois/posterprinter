@@ -63,7 +63,7 @@ require_once 'includes/header.inc.php';
 <fieldset id='poster_field'>
 <div class='row'>
 	<table class='table table-bordered table-sm'>
-		<thead class='thead-dark'>
+		<thead class='table-dark'>
 		<tr><th colspan='2'>Poster File</th></tr>
 		<tr><td colspan='2'><em>Upload your poster file (Max <?php echo ini_get('post_max_size'); ?>).
 		Dimensions are detected automatically from the file.</em></td></tr>
@@ -113,7 +113,7 @@ require_once 'includes/header.inc.php';
 <div id='optionsSection' style='display:none;'>
 <div class='row'>
 	<table class='table table-bordered table-sm table-hover'>
-		<thead class='thead-dark'>
+		<thead class='table-dark'>
 		<tr><th colspan='4'>Paper Types</th></tr>
 		<tr><td colspan='4'><em>Please choose a paper type for your poster.
 		Papers narrower than your poster's smaller dimension are not shown.</em></td></tr>
@@ -124,7 +124,7 @@ require_once 'includes/header.inc.php';
 </div>
 <div class='row'>
 	<table class='table table-bordered table-sm table-hover'>
-		<thead class='thead-dark'>
+		<thead class='table-dark'>
 		<tr><th colspan='3'>Finish Options</th></tr>
 		<tr><td colspan='3'><em>Please choose a finish option for your poster.  The cost is a flat rate.</em></td></tr>
 		</thead>
@@ -133,7 +133,7 @@ require_once 'includes/header.inc.php';
 </div>
 <div class='row'>
 	<table class='table table-bordered table-sm'>
-		<thead class='thead-dark'>
+		<thead class='table-dark'>
 		<tr><th colspan='3'>Other Options</th></tr>
 		<tr><td colspan='3'><em>Choose a pickup option. <strong>Standard</strong> is ready in about three business days.
 		<strong>Rush</strong> is ready in one business day and a rush fee applies. <strong>Scheduled</strong> lets you pick a
@@ -193,7 +193,7 @@ require_once 'includes/header.inc.php';
 
 <div class='row'>
 	<table class='table table-bordered table-sm'>
-		<thead class='thead-dark'>
+		<thead class='table-dark'>
 		<tr><th colspan='2'>Required Information</th></tr>
 		<tr><td colspan='2'><em>Please fill in the following information.</em></td></tr>
 		</thead>

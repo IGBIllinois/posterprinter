@@ -120,7 +120,7 @@ $rv_preview  = function_exists('mb_substr') ? mb_substr($rv_flat, 0, 20) : subst
 $rv_is_rush  = (($o['rushOrderName'] ?? '') === 'Yes');
 ?>
 <table class='table table-bordered table-sm detail-table order-sections'>
-<thead class='thead-dark'>
+<thead class='table-dark'>
 <tr><th colspan='2'>Review Your Order</th></tr>
 <tr><td colspan='2'><em>Please review your order below, then click "Submit Order" to send your order.</em></td></tr>
 <?php if ($o['rotated']) { ?>

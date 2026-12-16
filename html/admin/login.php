@@ -126,7 +126,7 @@ if (isset($_POST['login'])) {
 		<button type='submit' name='login' class='btn btn-primary'>Login</button>
 		<div class='float-end'>
 			<?php if (settings::get_password_reset_url()) {
-				echo "<a class='pull-right' target='_blank' href='" . settings::get_password_reset_url() . "'>Forgot Password?</a>";
+				echo "<a class='float-end' target='_blank' href='" . settings::get_password_reset_url() . "'>Forgot Password?</a>";
 			}
 			?>
 		</div>
