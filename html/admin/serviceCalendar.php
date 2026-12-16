@@ -22,6 +22,23 @@ function cal_redirect($month) {
 	exit;
 }
 
+// Active (non-completed) orders whose stored ready-by (Requested pickup) date
+// falls within an inclusive range - used to warn before adding no-service.
+function active_orders_in_range($db, $start, $end) {
+	$out = array();
+	foreach (functions::getCurrentOrders($db) as $o) {
+		if (preg_match('/^Requested pickup: (\\d{4}-\\d{2}-\\d{2})/m', (string) $o['orders_comments'], $m)) {
+			if ($m[1] >= $start && $m[1] <= $end) {
+				$out[] = array('id' => (int) $o['orders_id'], 'email' => (string) $o['orders_email'],
+					'pickup' => $m[1], 'status' => (string) $o['orders_status']);
+			}
+		}
+	}
+	return $out;
+}
+
+$pending_overlap = null;   // set when an add would hit active orders and isn't confirmed yet
+
 if (isset($_POST['addRange'])) {
 	csrf_check($session);
 	$start   = trim((string) ($_POST['dStart'] ?? ''));
@@ -34,6 +51,8 @@ if (isset($_POST['addRange'])) {
 		$message = functions::alert("Please choose a valid start date.", 0);
 	} elseif ($touches_past && trim($comment) === '') {
 		$message = functions::alert("A comment is required for retroactive (past) days.", 0);
+	} elseif (!isset($_POST['confirmOverlap']) && count($hit = active_orders_in_range($db, $start, ($end === '' ? $start : $end)))) {
+		$pending_overlap = $hit;   // active orders fall in this period - confirm before adding
 	} elseif (no_service::add_range($start, $end, $type, $comment, $username) !== false) {
 		$log->send_log("No-service added: " . $start . ($end !== '' && $end !== $start ? " to " . $end : "")
 			. " (" . $type . ") by " . $username);
@@ -81,8 +100,9 @@ $entries = array_map(function ($e) {
 }, no_service::all());
 
 $type_options = "";
+$f_type = (isset($_POST['dType']) && in_array($_POST['dType'], no_service::TYPES, true)) ? $_POST['dType'] : no_service::DEFAULT_TYPE;
 foreach (no_service::TYPES as $tv) {
-	$sel = ($tv === no_service::DEFAULT_TYPE) ? " selected" : "";
+	$sel = ($tv === $f_type) ? " selected" : "";
 	$type_options .= "<option value='" . htmlspecialchars($tv, ENT_QUOTES) . "'$sel>" . htmlspecialchars($tv, ENT_QUOTES) . "</option>";
 }
 
@@ -97,13 +117,14 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 <form id='nsAddForm' method='post' action='<?php echo $h($_SERVER['PHP_SELF']); ?>' class='cal-toolbar' autocomplete='off'>
 	<?php echo csrf_field($session); ?>
 	<input type='hidden' name='m' id='nsMonth' value='<?php echo $h($month); ?>'>
+	<input type='hidden' name='confirmOverlap' id='nsConfirmOverlap' value=''>
 	<div class='cal-field'>
 		<label class='form-label' for='dStart'>Start</label>
-		<input class='form-control' type='date' id='dStart' name='dStart'>
+		<input class='form-control' type='date' id='dStart' name='dStart' value='<?php echo $h($_POST['dStart'] ?? ''); ?>'>
 	</div>
 	<div class='cal-field'>
 		<label class='form-label' for='dEnd'>End <span class='cal-opt'>Optional</span></label>
-		<input class='form-control' type='date' id='dEnd' name='dEnd' disabled>
+		<input class='form-control' type='date' id='dEnd' name='dEnd' value='<?php echo $h($_POST['dEnd'] ?? ''); ?>'<?php echo (isset($_POST['dStart']) && $_POST['dStart'] !== '') ? '' : ' disabled'; ?>>
 	</div>
 	<div class='cal-field'>
 		<label class='form-label' for='dType'>Type</label>
@@ -111,7 +132,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 	</div>
 	<div class='cal-field cal-grow'>
 		<label class='form-label' for='dComment'>Comment <span class='cal-opt'>Optional</span></label>
-		<input class='form-control' type='text' id='dComment' name='dComment' maxlength='200' placeholder='Reason (required for past days)'>
+		<input class='form-control' type='text' id='dComment' name='dComment' maxlength='200' placeholder='Reason (required for past days)' value='<?php echo $h($_POST['dComment'] ?? ''); ?>'>
 	</div>
 	<div class='cal-field cal-actions'>
 		<button class='btn btn-primary' type='submit' name='addRange' id='nsAddBtn'>Add</button>
@@ -168,6 +189,16 @@ foreach ($entries as $e) {
 </div>
 
 <!-- confirm modal -->
+<div id='nsOverlap' class='cal-modal' style='display:none'>
+	<div class='cal-modal-box'>
+		<div class='mb-2'><strong>Warning: active orders within no-service period</strong></div>
+		<ul id='nsOverlapList' class='cal-overlap-list'></ul>
+		<div class='cal-modal-actions'>
+			<button type='button' class='btn btn-danger btn-sm' id='nsOverlapConfirm'>Confirm</button>
+			<button type='button' class='btn btn-outline-secondary btn-sm' id='nsOverlapCancel'>Cancel</button>
+		</div>
+	</div>
+</div>
 <div id='nsConfirm' class='cal-modal' style='display:none'>
 	<div class='cal-modal-box'>
 		<div id='nsConfirmText'>Are you sure?</div>
@@ -226,6 +257,7 @@ foreach ($entries as $e) {
 .cal-modal { position:fixed; inset:0; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; z-index:1000; }
 .cal-modal-box { background:#fff; border-radius:0.5rem; padding:1.2rem 1.4rem; max-width:24rem; box-shadow:0 10px 30px rgba(0,0,0,0.3); }
 .cal-modal-actions { display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem; }
+.cal-overlap-list { margin:0.3rem 0 0; padding-left:1.2rem; max-height:12rem; overflow:auto; font-size:0.9rem; }
 </style>
 
 <script>
@@ -236,6 +268,9 @@ window.NS_DATA = {
 	types: <?php echo json_encode(no_service::TYPES); ?>,
 	priority: <?php echo json_encode(no_service::PRIORITY); ?>
 };
+<?php if ($pending_overlap !== null) { ?>
+window.NS_PENDING = <?php echo json_encode($pending_overlap); ?>;
+<?php } ?>
 </script>
 <script src='includes/service_calendar.js'></script>
 <?php require_once '../includes/footer.inc.php'; ?>

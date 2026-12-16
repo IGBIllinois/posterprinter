@@ -70,6 +70,7 @@ usort($orders, function ($a, $b) {
 
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 $status_values = array_values(order::STATUS);
+$ns_dates = no_service::dates();   // active no-service days, to flag affected orders
 
 $orders_html = "";
 if (count($orders) == 0) {
@@ -79,8 +80,13 @@ else {
 	foreach ($orders as $order) {
 		$oid = (int) $order["orders_id"];
 		$cur = (string) $order["orders_status"];
-		$orders_html .= ($order["rushOrder_name"] == "Yes") ? "<tr class='table-danger'>" : "<tr>";
-		$orders_html .= "<td><a href='order.php?order_id=" . $oid . "'>" . $oid . "</a></td>";
+		$ns_hit = ($order["pickup"] !== "" && in_array($order["pickup"], $ns_dates, true));
+		$rowcls = array();
+		if ($order["rushOrder_name"] == "Yes") { $rowcls[] = "table-danger"; }
+		if ($ns_hit) { $rowcls[] = "order-ns"; }
+		$orders_html .= count($rowcls) ? "<tr class='" . implode(" ", $rowcls) . "'>" : "<tr>";
+		$ns_info = $ns_hit ? "<span class='order-ns-info' title='Ready-by date falls in a no-service period'>i</span>" : "";
+		$orders_html .= "<td class='order-num-cell'>" . $ns_info . "<a href='order.php?order_id=" . $oid . "'>" . $oid . "</a></td>";
 		$print_before = ($order["readyby"] !== '') ? $order["readyby"] : functions::pretty_datetime($order["pickup"], false);
 		$orders_html .= "<td>" . $h($print_before) . "</td>";
 		$orders_html .= "<td>" . $h($order["orders_email"]) . "</td>";

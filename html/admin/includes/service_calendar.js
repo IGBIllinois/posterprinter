@@ -301,6 +301,24 @@
 			if (dStart.value) { dEnd.min = dStart.value; }
 			clearInvalid();
 		});
+		if (dStart.value) { dEnd.disabled = false; dEnd.min = dStart.value; }   // preserved re-render
+
+		// overlap confirm: an add that hits active orders comes back with NS_PENDING
+		if (window.NS_PENDING && window.NS_PENDING.length) {
+			var ol = document.getElementById('nsOverlap'), list = document.getElementById('nsOverlapList');
+			list.innerHTML = '';
+			window.NS_PENDING.forEach(function (o) {
+				var li = document.createElement('li');
+				li.textContent = 'Order #' + o.id + ' — ' + o.email + ' — ready-by ' + o.pickup + ' (' + o.status + ')';
+				list.appendChild(li);
+			});
+			ol.style.display = 'flex';
+			document.getElementById('nsOverlapConfirm').addEventListener('click', function () {
+				document.getElementById('nsConfirmOverlap').value = '1';
+				document.getElementById('nsAddForm').submit();
+			});
+			document.getElementById('nsOverlapCancel').addEventListener('click', function () { ol.style.display = 'none'; });
+		}
 
 		// add (or, in delete mode, delete the selected range)
 		document.getElementById('nsAddForm').addEventListener('submit', function (ev) {
