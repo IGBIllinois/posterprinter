@@ -208,18 +208,17 @@ foreach ($entries as $e) {
 .ns-generic { background:#5c6670; }
 .cal-more { position:absolute; font-size:0.7rem; color:#6c757d; cursor:pointer; pointer-events:auto; }
 /* zoom */
-.cal-day.zoom { transform:scale(1.2); z-index:30; box-shadow:0 10px 30px rgba(0,0,0,0.25); border:1px solid #ced4da; border-radius:0.4rem; }
+.cal-day.zoom { transform:scale(1.2); z-index:30; box-shadow:0 10px 30px rgba(0,0,0,0.25); border:1px solid #ced4da; border-radius:0.4rem; min-height:0 !important; }
 .cal-zoom-head { display:none; }
 .cal-day.zoom .cal-zoom-head { display:flex; align-items:center; justify-content:space-between; gap:0.4rem; background:#e9ecef; margin:-0.3rem -0.4rem 0.3rem; padding:0.2rem 0.4rem; border-radius:0.4rem 0.4rem 0 0; }
-.cal-zoom-head .zh-btn { border:none; background:transparent; cursor:pointer; font-size:0.8rem; color:#495057; padding:0 0.2rem; line-height:1; }
+.cal-zoom-head .zh-btn { border:none; background:transparent; cursor:pointer; font-size:0.9rem; color:#495057; padding:0 0.2rem; line-height:1; }
 .cal-zoom-head .zh-date { font-weight:600; font-size:0.78rem; color:#343a40; }
 .cal-day.zoom .cal-day-num { display:none; }
-.cal-day.zoom .cal-bars { position:static; margin-bottom:0.3rem; }
-.cal-day.zoom .cal-bar { position:static; width:auto !important; left:auto !important; margin-bottom:0.2rem; border-radius:999px; height:1.15rem; }
-.cal-zoom-edit { display:none; margin-bottom:0.3rem; }
-.cal-day.zoom.editing .cal-zoom-edit { display:block; }
-.cal-zoom-del { display:none; }
-.cal-day.zoom .cal-zoom-del { display:inline-block; margin-top:0.2rem; }
+.cal-zoom-entry { margin-bottom:0.3rem; }
+.cal-zoom-bar { position:static; width:auto !important; left:auto !important; height:1.15rem; border-radius:999px; cursor:pointer; }
+.cal-zoom-entry.sel .cal-zoom-bar { box-shadow:0 0 0 2px #0d6efd; }
+.cal-entry-ctrls { display:none; gap:0.3rem; align-items:center; margin-top:0.25rem; flex-wrap:wrap; }
+.cal-zoom-entry.sel .cal-entry-ctrls { display:flex; }
 .cal-note-none { font-size:0.75rem; color:#adb5bd; }
 /* delete-range selection: a red box over the selected columns, above the bars */
 .cal-sel-box { position:absolute; top:0; bottom:0; border:2px solid #dc3545; border-radius:0.3rem; pointer-events:none; z-index:6; box-sizing:border-box; }

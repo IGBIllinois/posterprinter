@@ -265,6 +265,7 @@ require_once 'includes/header.inc.php';
 	.pickup-body { padding: 0.6rem; text-align: center; min-height: 4.5rem; display: flex; flex-direction: column;
 		align-items: center; justify-content: center; gap: 0.3rem; }
 	.pickup-ready { font-size: 0.9rem; }
+	.ui-datepicker td.no-service-day span, .ui-datepicker td.no-service-day a { background:#f8d7da !important; color:#842029 !important; border:1px solid #f1aeb5 !important; cursor:help; }
 	.pickup-sub { font-size: 0.78rem; color: #6c757d; }
 	.pickup-sub.pickup-fee { color: #b02a37; }
 	/* Calendar box with a right-aligned icon inside. */
@@ -519,16 +520,29 @@ require_once 'includes/header.inc.php';
 
 	// Highlights the chosen column and shows the rush fee row only for rush.
 	// Warn only when a Standard order is pushed later by a no-service day.
+	// Collapse the affected days into compact same-type ranges for the notice.
+	function nsNextDay(iso) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + 1); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+	function nsShort(iso) { return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+	function nsRangeLabel(r) {
+		if (r.s === r.e) { return nsShort(r.s); }
+		var sd = new Date(r.s + 'T00:00:00'), ed = new Date(r.e + 'T00:00:00');
+		if (sd.getMonth() === ed.getMonth()) { return sd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '\u2013' + ed.getDate(); }
+		return nsShort(r.s) + '\u2013' + nsShort(r.e);
+	}
 	function renderPickupWarning(tier) {
 		var box = $id('pickupWarning');
 		if (!box) { return; }
 		if (tier !== 'standard' || !standardAffected.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
-		var days = standardAffected.map(function (n) { return n.text + ' (' + n.type + ')'; }).join(', ');
-		var verb = standardAffected.length > 1 ? 'fall' : 'falls';
-		var plural = standardAffected.length > 1 ? 's.' : '.';
-		box.innerHTML = "<div class='alert alert-warning mb-0'>Heads up: " + days + " " + verb +
-			" within the standard turnaround, so a standard order is delayed. The Ready-by time above already accounts for the closure" + plural +
-			" Rush or a scheduled pickup may suit you better.</div>";
+		var days = standardAffected.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+		var ranges = [];
+		days.forEach(function (d) {
+			var last = ranges[ranges.length - 1];
+			if (last && last.type === d.type && nsNextDay(last.e) === d.date) { last.e = d.date; }
+			else { ranges.push({ type: d.type, s: d.date, e: d.date }); }
+		});
+		var parts = ranges.map(function (r) { return nsRangeLabel(r) + ' (' + r.type + ')'; });
+		box.innerHTML = "<div class='alert alert-warning mb-0'>Heads up: " + parts.join(', ') +
+			" overlaps the standard turnaround, so a standard order is delayed. The Ready-by time above already accounts for it \u2014 Rush or a scheduled pickup may suit you better.</div>";
 		box.style.display = '';
 	}
 
@@ -562,7 +576,10 @@ require_once 'includes/header.inc.php';
 		dateFormat: 'yy-mm-dd',
 		beforeShowDay: function (date) {
 			var iso = $.datepicker.formatDate('yy-mm-dd', date);
-			if (holidaySet[iso]) { return [false, 'no-service-day', holidayTypes[iso] || 'No Service']; }
+			if (holidaySet[iso]) {
+				var ty = holidayTypes[iso] || 'No Service';
+				return [false, 'no-service-day', (ty === 'No Service') ? 'No service' : 'No service due to ' + ty];
+			}
 			var dow = date.getDay();
 			if (dow === 0 || dow === 6) { return [false, '', 'Closed']; }
 			return [true, '', ''];

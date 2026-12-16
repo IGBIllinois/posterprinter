@@ -101,12 +101,12 @@
 			if (dd.getMonth() + 1 !== curMonth) { day.className += ' other-month'; }
 			if (diso === D.today) { day.className += ' is-today'; }
 			day.dataset.date = diso;
-			day.style.paddingTop = (1.6 + (zoomInWeek ? 0 : reserved)) + 'rem';
+			day.style.minHeight = Math.max(6.5, 1.6 + (zoomInWeek ? 0 : reserved) + 0.5) + 'rem';
 
 			var num = document.createElement('span'); num.className = 'cal-day-num'; num.textContent = dd.getDate();
 			day.appendChild(num);
 
-			if (diso === state.zoom) { day.className += ' zoom' + (state.editing ? ' editing' : ''); buildZoom(day, diso, bd[diso] || []); }
+			if (diso === state.zoom) { day.className += ' zoom'; buildZoom(day, diso, bd[diso] || []); }
 			week.appendChild(day);
 		});
 
@@ -150,56 +150,55 @@
 
 	function buildZoom(day, diso, entries) {
 		var head = document.createElement('div'); head.className = 'cal-zoom-head';
-		var edit = document.createElement('button'); edit.type = 'button'; edit.className = 'zh-btn'; edit.textContent = '✎ edit';
-		edit.addEventListener('click', function (ev) { ev.stopPropagation(); state.editing = !state.editing; render(); });
-		var x = document.createElement('button'); x.type = 'button'; x.className = 'zh-btn'; x.innerHTML = '&times;';
-		x.addEventListener('click', function (ev) { ev.stopPropagation(); state.zoom = null; state.editing = false; render(); });
 		var dlabel = document.createElement('span'); dlabel.className = 'zh-date';
 		dlabel.textContent = parse(diso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-		head.appendChild(edit); head.appendChild(dlabel); head.appendChild(x);
+		var x = document.createElement('button'); x.type = 'button'; x.className = 'zh-btn'; x.innerHTML = '&times;';
+		x.addEventListener('click', function (ev) { ev.stopPropagation(); state.zoom = null; render(); });
+		head.appendChild(dlabel); head.appendChild(x);
 		day.appendChild(head);
 
-		// inline bars (rounded, "one no-service day")
-		var bars = document.createElement('div'); bars.className = 'cal-bars';
-		entries.forEach(function (e) {
-			var b = document.createElement('div'); b.className = 'cal-bar ' + TYPE_CLASS[e.type]; b.textContent = e.type;
-			if (e.comment) { b.title = e.comment; }
-			bars.appendChild(b);
-		});
 		if (!entries.length) {
 			var none = document.createElement('div'); none.className = 'cal-note-none'; none.textContent = 'No no-service';
-			bars.appendChild(none);
+			day.appendChild(none);
+			return;
 		}
-		day.appendChild(bars);
-
-		// edit: change the top type to an unused one
-		var editBox = document.createElement('div'); editBox.className = 'cal-zoom-edit';
 		var present = entries.map(function (e) { return e.type; });
-		var avail = D.types.filter(function (t) { return present.indexOf(t) < 0; });
-		if (avail.length && present.length) {
-			var sel = document.createElement('select'); sel.className = 'form-select form-select-sm';
-			var ph = document.createElement('option'); ph.value = ''; ph.textContent = 'Change type to...'; sel.appendChild(ph);
-			avail.forEach(function (t) { var o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
-			sel.addEventListener('click', function (ev) { ev.stopPropagation(); });
-			sel.addEventListener('change', function () {
-				if (!sel.value) { return; }
-				submitChange(diso, present[0], sel.value);
-			});
-			editBox.appendChild(sel);
-		} else {
-			var note = document.createElement('div'); note.className = 'cal-note-none'; note.textContent = 'No additional type available';
-			editBox.appendChild(note);
-		}
-		day.appendChild(editBox);
+		entries.forEach(function (e) {
+			var row = document.createElement('div'); row.className = 'cal-zoom-entry';
+			var bar = document.createElement('div'); bar.className = 'cal-bar cal-zoom-bar ' + TYPE_CLASS[e.type];
+			bar.textContent = e.type; if (e.comment) { bar.title = e.comment; }
+			row.appendChild(bar);
 
-		if (entries.length) {
-			var del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger btn-sm cal-zoom-del'; del.textContent = 'Delete';
+			var ctrls = document.createElement('div'); ctrls.className = 'cal-entry-ctrls';
+			var avail = D.types.filter(function (t) { return present.indexOf(t) < 0; });
+			if (avail.length) {
+				var sel = document.createElement('select'); sel.className = 'form-select form-select-sm';
+				var ph = document.createElement('option'); ph.value = ''; ph.textContent = 'Change type\u2026'; sel.appendChild(ph);
+				avail.forEach(function (ty) { var o = document.createElement('option'); o.value = ty; o.textContent = ty; sel.appendChild(o); });
+				sel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+				sel.addEventListener('change', function () { if (sel.value) { submitChange(diso, e.type, sel.value); } });
+				ctrls.appendChild(sel);
+			} else {
+				var note = document.createElement('span'); note.className = 'cal-note-none'; note.textContent = 'No other type';
+				ctrls.appendChild(note);
+			}
+			var del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger btn-sm'; del.textContent = 'Delete';
 			del.addEventListener('click', function (ev) {
 				ev.stopPropagation();
-				confirmBox('Remove all no-service on ' + diso + '?', function () { submitDeleteDay(diso); });
+				confirmBox('Remove ' + e.type + ' on ' + diso + '?', function () { submitDeleteDay(diso, e.type); });
 			});
-			day.appendChild(del);
-		}
+			ctrls.appendChild(del);
+			row.appendChild(ctrls);
+
+			// click a no-service entry to select it and reveal its controls
+			bar.addEventListener('click', function (ev) {
+				ev.stopPropagation();
+				var turnOn = !row.classList.contains('sel');
+				Array.prototype.forEach.call(day.querySelectorAll('.cal-zoom-entry'), function (r) { r.classList.remove('sel'); });
+				if (turnOn) { row.classList.add('sel'); }
+			});
+			day.appendChild(row);
+		});
 	}
 
 	// ---- selection (delete-range mode) ----
