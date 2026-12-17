@@ -435,7 +435,7 @@ require_once 'includes/header.inc.php';
 	// ---- pickup: Rush / Standard / Scheduled (server computes the dates) --
 	// api.php action=calendar returns the computed Rush and Standard ready
 	// times, the earliest schedulable day, the booking window, and holidays.
-	// Standard is pre-selected. Scheduled opens a datepicker limited to
+	// No tier is pre-selected - the user must choose. Scheduled opens a datepicker limited to
 	// business days after the Standard day. Rush is the only tier with a fee.
 	// The server recomputes and revalidates at submit, so a page left open
 	// cannot submit a stale date or price.
@@ -454,15 +454,9 @@ require_once 'includes/header.inc.php';
 		return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 	}
 
-	function isBusinessDay(date) {
-		var dow = date.getDay();                            // 0 Sun .. 6 Sat
-		if (dow === 0 || dow === 6) return false;
-		return !holidaySet[$.datepicker.formatDate('yy-mm-dd', date)];
-	}
-
-	// Highlights the chosen column and shows the rush fee row only for rush.
-	// Warn only when a Standard order is pushed later by a no-service day.
-	// Collapse the affected days into compact same-type ranges for the notice.
+	// Pickup delay notice: when a closure falls inside the Rush or Standard
+	// turnaround, warn that the order is delayed, collapsing the affected days
+	// into compact date ranges for the message.
 	function nsNextDay(iso) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + 1); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 	function nsShort(iso) { return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 	function nsRangeLabel(r) {
@@ -621,8 +615,7 @@ require_once 'includes/header.inc.php';
 		});
 	});
 
-	// Load the computed dates, then restore the prefilled tier (Previous Page)
-	// or default to Standard.
+	// Load the computed dates, then set the initial pickup state (see below).
 	loadCalendar().then(function () {
 		nsAckedSig = nsSig();
 		// Restore the prefilled tier when returning via Previous Page (unless the

@@ -153,8 +153,10 @@ Poster previews depend on external tools; the image installs and configures them
 - [ ] Uploads (`posters/`) sit outside the web root and are served only via
       `download.php` / `image.php` (admin session or per-order key). Don't move
       them under `html/`.
-- [ ] Uploads are validated by extension whitelist and stored under random
-      names. Consider adding a MIME/content check (finfo) as defense in depth.
+- [ ] Uploads are validated by extension whitelist; the temp upload gets a
+      random name, and the saved file lands at `posters/<order_id>/<order_id>.<ext>`
+      outside the web root (reachable only through `download.php` / `image.php`).
+      Consider adding a MIME/content check (finfo) as defense in depth.
 - [ ] Change `MYSQL_ROOT_PASSWORD` and the app DB password from the examples.
 - [ ] Don't publish the `db` port to the host unless you need it; the app
       reaches it over the compose network.

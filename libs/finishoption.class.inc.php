@@ -117,7 +117,7 @@ class finishoption {
         //$maxWidth - integer - maximum width of the finish option in inches
         //$maxLength - integer - maximum length of the finish option in inches
         //returns id of the updated finish option.
-        //this function actually deletes the finish option then creates a new one.  If we really just
+        //this function actually creates a new finish option, then marks the old one inactive.  If we really just
         //updated the finish option then calculating the cost for previous orders will be inconsistant.
         public function update($name,$cost,$maxWidth,$maxLength) {
 		$name = trim(rtrim($name));

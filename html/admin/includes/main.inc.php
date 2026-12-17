@@ -2,7 +2,7 @@
 //////////////////////////////////////////////////////
 //
 //	Poster Printer Order Submission
-//	man.inc.php
+//	main.inc.php
 //
 //	Used to verify the user is logged in before proceeding
 //

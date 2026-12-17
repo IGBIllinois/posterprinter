@@ -3,7 +3,7 @@
 //////////////////////////////////////////////////////
 //
 //	Poster Printer Order Submission
-//	man.inc.php
+//	main.inc.php
 //
 //
 //	David Slater

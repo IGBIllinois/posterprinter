@@ -108,7 +108,7 @@ class papertype {
         //$cost - decimal - cost of paper type
         //$width - integer - width of paper type
         //returns paper type id of new paper type.
-        //this functions marks the current paper type as inactive then creates a new one
+        //this functions creates a new paper type, then marks the current one inactive
         //this is done to keep consistancy in the database for the previous orders. 
 	public function update($name,$cost,$width) {
 		$name = trim(rtrim($name));

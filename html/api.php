@@ -232,7 +232,7 @@ function ready_text(\DateTimeImmutable $d): string
 }
 
 // No-service days (with type) from today through a ready date - i.e. closures
-// that push a turnaround later. Used to warn about a delayed Standard order.
+// that push a turnaround later. Used to warn about a delayed Rush or Standard order.
 function no_service_in_window(\DateTimeImmutable $readyDate): array
 {
     $today = new \DateTimeImmutable('today');

@@ -3,8 +3,9 @@
 //	serviceOptions.php
 //
 //	Combined admin page: Paper Types, Finish Options and Other Options
-//	(poster tube / rush order pricing), each in a card. The three former
-//	pages redirect here; Add/Edit still live on their own pages.
+//	(poster tube / rush order pricing), each in a card. The old standalone
+//	Paper Types and Finish Options pages were removed; otherOptions.php
+//	redirects here. Add/Edit still live on their own pages.
 //
 require_once 'includes/main.inc.php';
 require_once 'includes/session.inc.php';
