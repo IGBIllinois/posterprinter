@@ -258,8 +258,9 @@ document.querySelectorAll('.comment-toggle').forEach(function (t) {
 <script>
 // Live no-service guard: a closure added while this review page is open makes
 // the staged pickup date unavailable. Gray Submit, warn, and route the user
-// back to re-pick. (A confirm that slips through still completes by design;
-// the admin is warned via the overlap modal.)
+// back to re-pick - checked both on a poll and at submit time. (A confirm that
+// still slips through completes by design; the admin is warned via the overlap
+// modal.)
 (function () {
 	var REVIEW_DATE = <?php echo json_encode((string) ($o['pickupDate'] ?? '')); ?>;
 	var SID = <?php echo json_encode((string) ($_GET['session'] ?? '')); ?>;
@@ -267,25 +268,44 @@ document.querySelectorAll('.comment-toggle').forEach(function (t) {
 	var btn = document.getElementById('reviewSubmit');
 	var prev = document.getElementById('reviewPrev');
 	var guard = document.getElementById('reviewGuard');
+	var form = btn ? btn.closest('form') : null;
 	var baseHref = prev ? prev.getAttribute('href') : '';
-	function setBlocked(blocked) {
-		if (btn) { btn.disabled = blocked; }
-		if (prev) { prev.setAttribute('href', baseHref + (blocked ? ((baseHref.indexOf('?') >= 0 ? '&' : '?') + 'reselect=1') : '')); }
-		if (guard) { guard.innerHTML = blocked
+	var blocked = false, bypass = false;
+	function setBlocked(b) {
+		blocked = b;
+		if (btn) { btn.disabled = b; }
+		if (prev) { prev.setAttribute('href', baseHref + (b ? ((baseHref.indexOf('?') >= 0 ? '&' : '?') + 'reselect=1') : '')); }
+		if (guard) { guard.innerHTML = b
 			? "<div class='alert alert-warning mb-0'>Warning: your selected pickup date is no longer available. Please return to the previous page to review changes.</div>"
 			: ''; }
 	}
-	function check() {
+	function check(cb) {
 		var fd = new FormData();
 		fd.append('action', 'noservice');
 		fd.append('session', SID);
 		fetch('api.php', { method: 'POST', body: fd })
 			.then(function (r) { return r.json(); })
 			.then(function (r) {
-				if (!r || !r.success || !Array.isArray(r.dates)) { return; }
-				setBlocked(r.dates.indexOf(REVIEW_DATE) >= 0);
+				if (r && r.success && Array.isArray(r.dates)) { setBlocked(r.dates.indexOf(REVIEW_DATE) >= 0); }
+				if (cb) { cb(); }
 			})
-			.catch(function () {});
+			.catch(function () { if (cb) { cb(); } });
+	}
+	// Re-check at submit time, not only on the poll: a closure added moments
+	// before the click must not let a now-unavailable date through.
+	if (form) {
+		form.addEventListener('submit', function (ev) {
+			if (bypass) { return; }                               // our own re-submit
+			var who = ev.submitter || document.activeElement;
+			if (who !== btn) { return; }                          // only guard Submit Order
+			ev.preventDefault();
+			check(function () {
+				if (blocked) { if (guard) { guard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
+				bypass = true;
+				if (form.requestSubmit) { form.requestSubmit(btn); }
+				else { var h = document.createElement('input'); h.type = 'hidden'; h.name = 'confirm'; h.value = '1'; form.appendChild(h); form.submit(); }
+			});
+		});
 	}
 	check();
 	setInterval(check, 60000);

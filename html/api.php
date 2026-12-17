@@ -461,7 +461,8 @@ case 'calendar':
     $std  = standard_ready();
     respond([
         'success'      => true,
-        'rush'         => ['date' => $rush->format('Y-m-d'), 'text' => ready_text($rush)],
+        'rush'         => ['date' => $rush->format('Y-m-d'), 'text' => ready_text($rush),
+                           'affected' => no_service_in_window($rush)],
         'standard'     => ['date' => $std->format('Y-m-d'),  'text' => ready_text($std),
                            'affected' => no_service_in_window($std)],
         'scheduledMin' => scheduled_min_date()->format('Y-m-d'),

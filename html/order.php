@@ -442,6 +442,8 @@ require_once 'includes/header.inc.php';
 	var holidaySet = {};            // 'YYYY-MM-DD' => true
 	var holidayTypes = {};          // 'YYYY-MM-DD' => 'Holiday' | 'Maintenance' | 'No Service'
 	var standardAffected = [];      // no-service days that delay a Standard order
+	var rushAffected = [];          // no-service days that delay a Rush order
+	var nsAckedDate = null;         // resolved pickup date the user has seen for the current tier
 	var pickupTier = 'standard';
 
 	// 'YYYY-MM-DD' -> 'Mon, Dec 15'
@@ -471,17 +473,20 @@ require_once 'includes/header.inc.php';
 	function renderPickupWarning(tier) {
 		var box = $id('pickupWarning');
 		if (!box) { return; }
-		if (tier !== 'standard' || !standardAffected.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
-		var days = standardAffected.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+		// Rush and Standard are both pushed out by a closure in their turnaround;
+		// show the affected dates for whichever tier is selected.
+		var affected = (tier === 'rush') ? rushAffected : (tier === 'standard') ? standardAffected : [];
+		if (!affected.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+		var days = affected.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
 		var ranges = [];
 		days.forEach(function (d) {
 			var last = ranges[ranges.length - 1];
-			if (last && last.type === d.type && nsNextDay(last.e) === d.date) { last.e = d.date; }
-			else { ranges.push({ type: d.type, s: d.date, e: d.date }); }
+			if (last && nsNextDay(last.e) === d.date) { last.e = d.date; }
+			else { ranges.push({ s: d.date, e: d.date }); }
 		});
-		var parts = ranges.map(function (r) { return nsRangeLabel(r) + ' (' + r.type + ')'; });
-		box.innerHTML = "<div class='alert alert-warning mb-0'>Heads up: " + parts.join(', ') +
-			" delays standard orders \u2014 the Ready-by time reflects it. Rush or scheduled may be faster.</div>";
+		var parts = ranges.map(function (r) { return nsRangeLabel(r); });
+		box.innerHTML = "<div class='alert alert-warning mb-0'>Attention: The IGB poster service will not be available " + parts.join(', ') +
+			". Rush and Standard order printing will be delayed. Displayed pickup times reflect this delay.</div>";
 		box.style.display = '';
 	}
 
@@ -497,6 +502,7 @@ require_once 'includes/header.inc.php';
 		renderPickupWarning(tier);
 		if (tier !== 'scheduled') { reselectActive = false; }
 		nsEvaluate();
+		nsAckedDate = nsResolvedDate();
 	}
 
 	var CAL = null;
@@ -509,6 +515,7 @@ require_once 'includes/header.inc.php';
 		(r.holidays || []).forEach(function (h) { holidaySet[h] = true; });
 		holidayTypes = r.holidayTypes || {};
 		standardAffected = (r.standard && r.standard.affected) || [];
+		rushAffected = (r.rush && r.rush.affected) || [];
 		$id('rushReady').textContent = r.rush.text;
 		$id('standardReady').textContent = r.standard.text;
 		$('#pickupDate').datepicker('option', 'minDate', $.datepicker.parseDate('yy-mm-dd', r.scheduledMin));
@@ -573,6 +580,7 @@ require_once 'includes/header.inc.php';
 					$id('submitOrder').disabled = true;
 				} else {
 					reselectActive = false;
+					nsAckedDate = iso;
 					nsEvaluate();
 				}
 			});
@@ -638,8 +646,19 @@ require_once 'includes/header.inc.php';
 		}
 
 		// Final live no-service check: a closure may have been added moments ago.
+		var ackPrev = nsAckedDate;
 		await nsRevalidate();
-		if (nsEvaluate()) { return; }   // selected day is now closed; guard shown, Next disabled
+		if (nsEvaluate()) { return; }   // scheduled day now closed; red card shown, Next disabled
+		// Rush/Standard pickup shifted (or a scheduled pick moved) since the user
+		// last looked: surface the delay warning and hold here so they see the new
+		// date before submitting. A second click (now acknowledged) goes through.
+		var nowDate = nsResolvedDate();
+		if (nowDate !== ackPrev) {
+			nsAckedDate = nowDate;
+			renderPickupWarning(pickupTier);
+			var w = $id('pickupWarning'); if (w && w.style.display !== 'none') { w.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+			return;
+		}
 
 		submitting = true;
 		$id('submitOrder').disabled = true;
