@@ -16,22 +16,27 @@
 require_once 'includes/main.inc.php';
 require_once 'includes/session.inc.php';
 
-if (isset($_GET['orderId'])) {
+if (isset($_GET['orderId']) && is_numeric($_GET['orderId'])) {
 
-	$orderId = $_GET['orderId'];
-	$order = new order($db,$orderId);
+	$orderId = (int) $_GET['orderId'];
+	$order = new order($db, $orderId);
 
-	//creates the link to the stored file
-	$linkToFile = $order->get_file();	
-	//creates the html header that is used to download the file.
+	$linkToFile = $order->get_file();
+	if ($linkToFile === '' || !is_file($linkToFile)) {
+		http_response_code(404);
+		exit;
+	}
+	// Sanitize the download name so it cannot break out of the header.
+	$downloadName = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $order->get_filename());
+	if ($downloadName === '') { $downloadName = 'poster-' . $orderId; }
+
 	header('Pragma: public');
 	header('Expires: 0');
 	header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
 	header('Content-Type: application/octet-stream');
-	header('Content-Disposition: attachment; filename="' . $order->get_filename() . '"');
+	header('Content-Disposition: attachment; filename="' . $downloadName . '"');
 	header('Content-Length: ' . $order->get_filesize());
 	header('Content-Transfer-Encoding: binary');
-	//opens up the file so it can be downloaded.
 	readfile($linkToFile);
 
 }

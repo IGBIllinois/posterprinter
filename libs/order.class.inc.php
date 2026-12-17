@@ -51,7 +51,7 @@ class order {
 
 	public function __construct($db,$order_id) {
 		$this->db = $db;
-		$this->id = $order_id;
+		$this->id = (int) $order_id;
 		$this->get_order();
 	}
 	public function __destruct() { }
