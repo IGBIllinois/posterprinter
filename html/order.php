@@ -443,8 +443,9 @@ require_once 'includes/header.inc.php';
 	var holidayTypes = {};          // 'YYYY-MM-DD' => 'Holiday' | 'Maintenance' | 'No Service'
 	var standardAffected = [];      // no-service days that delay a Standard order
 	var rushAffected = [];          // no-service days that delay a Rush order
-	var nsAckedDate = null;         // resolved pickup date the user has seen for the current tier
-	var pickupTier = 'standard';
+	var nsAckedSig = null;          // signature of the no-service days the user last chose against
+	var nsStaleNotice = '';         // set when the schedule changed under the user and they must re-pick
+	var pickupTier = '';            // nothing selected until the user deliberately picks
 
 	// 'YYYY-MM-DD' -> 'Mon, Dec 15'
 	function prettyDate(iso) {
@@ -500,9 +501,9 @@ require_once 'includes/header.inc.php';
 		});
 		$id('rushOrderRow').style.display = (tier === 'rush') ? 'table-row' : 'none';
 		renderPickupWarning(tier);
-		if (tier !== 'scheduled') { reselectActive = false; }
+		if (tier) { nsStaleNotice = ''; }
+		if (tier && tier !== 'scheduled') { reselectActive = false; }
 		nsEvaluate();
-		nsAckedDate = nsResolvedDate();
 	}
 
 	var CAL = null;
@@ -539,12 +540,14 @@ require_once 'includes/header.inc.php';
 	}
 	// Only a scheduled pick can land on a newly-closed day; rush/standard always
 	// resolve to a valid business day (the server skips closures).
+	function nsSig() { return Object.keys(holidaySet).sort().join(','); }
 	function nsEvaluate() {
-		var d = nsResolvedDate();
-		var closed = (pickupTier === 'scheduled') && d && !!holidaySet[d];
-		$id('submitOrder').disabled = closed || reselectActive;
-		if (closed) { nsShowGuard('That pickup day is no longer available \u2014 please pick a new day.'); }
-		else if (reselectActive) { nsShowGuard('The selected days are no longer available; please select a new Pickup day for your order.'); }
+		var schedDate = (pickupTier === 'scheduled') ? ($id('pickupDate').value || null) : null;
+		var closed = !!(schedDate && holidaySet[schedDate]);
+		$id('submitOrder').disabled = !pickupTier || closed || reselectActive;
+		if (reselectActive) { nsShowGuard('The selected days are no longer available; please select a new Pickup day for your order.'); }
+		else if (closed) { nsShowGuard('That pickup day is no longer available \u2014 please pick a new day.'); }
+		else if (nsStaleNotice) { nsShowGuard(nsStaleNotice); }
 		else { nsShowGuard(''); }
 		return closed;
 	}
@@ -552,6 +555,22 @@ require_once 'includes/header.inc.php';
 		try { await loadCalendar(); } catch (e) { return; }
 		renderPickupWarning(pickupTier);
 		nsEvaluate();
+	}
+	// Re-check closures; if they changed since the user last chose, deselect the
+	// pickup option and make them pick again against the fresh schedule. Returns
+	// true when it deselected (the caller should stop).
+	async function nsGuardCurrent() {
+		var before = nsAckedSig;
+		await nsRevalidate();
+		var now = nsSig();
+		if (before !== null && now !== before) {
+			nsAckedSig = now;
+			nsStaleNotice = 'The available pickup dates changed \u2014 please choose a pickup option again.';
+			selectTier('');
+			return true;
+		}
+		nsAckedSig = now;
+		return false;
 	}
 	function nsStartTimer() { if (!nsTimer) { nsTimer = setInterval(nsRevalidate, 60000); } }
 
@@ -580,7 +599,7 @@ require_once 'includes/header.inc.php';
 					$id('submitOrder').disabled = true;
 				} else {
 					reselectActive = false;
-					nsAckedDate = iso;
+					nsAckedSig = nsSig();
 					nsEvaluate();
 				}
 			});
@@ -589,13 +608,12 @@ require_once 'includes/header.inc.php';
 
 	// Clicking a column selects it; Scheduled opens the calendar.
 	document.querySelectorAll('.pickup-opt').forEach(function (el) {
-		function choose() {
-			if (el.dataset.tier === 'scheduled') {
-				selectTier('scheduled');
-				nsRevalidate().then(function () { $('#pickupDate').focus(); });   // refresh closures, then open
-			} else {
-				selectTier(el.dataset.tier);
-			}
+		async function choose() {
+			// Re-check closures on every pickup click; if the schedule changed,
+			// deselect and warn instead of selecting (forces a deliberate re-pick).
+			if (await nsGuardCurrent()) { return; }
+			selectTier(el.dataset.tier);
+			if (el.dataset.tier === 'scheduled') { $('#pickupDate').focus(); }
 		}
 		el.addEventListener('click', choose);
 		el.addEventListener('keydown', function (e) {
@@ -606,12 +624,20 @@ require_once 'includes/header.inc.php';
 	// Load the computed dates, then restore the prefilled tier (Previous Page)
 	// or default to Standard.
 	loadCalendar().then(function () {
-		if (PREFILL && PREFILL.pickupTier === 'scheduled' && PREFILL.pickupDate) {
-			$id('pickupDate').value = PREFILL.pickupDate;
-			$('#pickupDate').datepicker('setDate', PREFILL.pickupDate);
-			$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(PREFILL.pickupDate);
+		nsAckedSig = nsSig();
+		// Restore the prefilled tier when returning via Previous Page (unless the
+		// date is no longer available); otherwise start with nothing selected so the
+		// pickup choice is always deliberate.
+		if (PREFILL && PREFILL.pickupTier && !reselectActive) {
+			if (PREFILL.pickupTier === 'scheduled' && PREFILL.pickupDate) {
+				$id('pickupDate').value = PREFILL.pickupDate;
+				$('#pickupDate').datepicker('setDate', PREFILL.pickupDate);
+				$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(PREFILL.pickupDate);
+			}
+			selectTier(PREFILL.pickupTier);
+		} else {
+			selectTier('');
 		}
-		selectTier((PREFILL && PREFILL.pickupTier) ? PREFILL.pickupTier : 'standard');
 		nsEvaluate();
 		nsStartTimer();
 	}).catch(function (err) { showMessage(alertBox(err.message)); });
@@ -631,6 +657,7 @@ require_once 'includes/header.inc.php';
 		var errors = [];
 		if (!fileUploaded) errors.push('Please select a file to upload.');
 		if (!$id('dimensionsConfirmed').checked) errors.push('Please confirm the poster dimensions are correct.');
+		if (!pickupTier) errors.push('Please select a pickup option.');
 		if (pickupTier === 'scheduled' && !$id('pickupDate').value) errors.push('Please pick a day for your scheduled pickup.');
 		if (!$id('name').value.trim()) errors.push('Please enter your full name.');
 		if (!$id('email').value.trim()) errors.push('Please enter your email address.');
@@ -646,19 +673,9 @@ require_once 'includes/header.inc.php';
 		}
 
 		// Final live no-service check: a closure may have been added moments ago.
-		var ackPrev = nsAckedDate;
-		await nsRevalidate();
+		// If the schedule changed, deselect and make them choose again.
+		if (await nsGuardCurrent()) { return; }
 		if (nsEvaluate()) { return; }   // scheduled day now closed; red card shown, Next disabled
-		// Rush/Standard pickup shifted (or a scheduled pick moved) since the user
-		// last looked: surface the delay warning and hold here so they see the new
-		// date before submitting. A second click (now acknowledged) goes through.
-		var nowDate = nsResolvedDate();
-		if (nowDate !== ackPrev) {
-			nsAckedDate = nowDate;
-			renderPickupWarning(pickupTier);
-			var w = $id('pickupWarning'); if (w && w.style.display !== 'none') { w.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-			return;
-		}
 
 		submitting = true;
 		$id('submitOrder').disabled = true;
