@@ -1,0 +1,50 @@
+# Poster Printer - app + MariaDB for local runs and single-host deploys.
+#
+#   cp .env.example .env     # then edit secrets
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# First boot only: the schema in sql/ is loaded into an empty database. After
+# seeding paper types and finish options, verify the hardcoded IDs in
+# libs/rules.class.inc.php against the DB - see docs/REDEPLOY.md.
+services:
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:80"
+    env_file:
+      - .env
+    environment:
+      PP_MYSQL_HOST: db
+      PP_MYSQL_PORT: "3306"
+    volumes:
+      - posters:/var/www/posterprinter/posters
+      - logs:/var/www/posterprinter/log
+    restart: unless-stopped
+
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: ${PP_MYSQL_DATABASE:-posterprinter}
+      MARIADB_USER: ${PP_MYSQL_USER:-posterprinter}
+      MARIADB_PASSWORD: ${PP_MYSQL_PASSWORD:-posterprinter}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change-me-root}
+    volumes:
+      - dbdata:/var/lib/mysql
+      # Loaded in filename order, on an empty data dir only (first boot).
+      - ./sql/posterprinter.sql:/docker-entrypoint-initdb.d/01-posterprinter.sql:ro
+      - ./sql/update-2.0.sql:/docker-entrypoint-initdb.d/02-update-2.0.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  posters:
+  logs:
+  dbdata:

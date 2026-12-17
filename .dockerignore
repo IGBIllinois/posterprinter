@@ -1,0 +1,18 @@
+.git
+.github
+.gitignore
+*.mbox
+docs
+node_modules
+
+# Pulled fresh during the image build.
+vendor
+html/vendor
+
+# Secrets + runtime data never belong in the image.
+conf/settings.inc.php
+conf/settings.inc.php*
+.env
+posters/*
+log/*
+templates/custom/*
