@@ -263,57 +263,6 @@ function statsOrdersCombined(cfg) {
 	refresh(false);
 }
 
-/* statsBreakdownPie(cfg): doughnut breakdown (finish options / paper types /
- * inches per paper type) with a quantitative legend + tooltips. The #pieType
- * selector switches the breakdown client-side. cfg: { endpoint, startDate,
- * endDate, type } */
-function statsBreakdownPie(cfg) {
-	var elChart = document.getElementById('pieChart');
-	var elLegend = document.getElementById('pieLegend');
-	var elType = document.getElementById('pieType');
-	if (!elChart) { return; }
-	var chart = null;
-	var type = cfg.type || 'finishoptions';
-
-	function fmt(v, unit) {
-		if (unit === 'inches') { return Number(v).toLocaleString() + '"'; }
-		return v + ' ' + (v === 1 ? 'order' : 'orders');
-	}
-
-	function load() {
-		var q = cfg.endpoint + '?metric=breakdown&type=' + encodeURIComponent(type)
-			+ '&start_date=' + encodeURIComponent(cfg.startDate) + '&end_date=' + encodeURIComponent(cfg.endDate);
-		fetch(q, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
-			var items = j.items || [];
-			var unit = j.unit || 'orders';
-			var total = items.reduce(function (s, it) { return s + it.value; }, 0);
-			var labels = items.map(function (it) { return it.label; });
-			var values = items.map(function (it) { return it.value; });
-			var colors = items.map(function (_, i) { return STATS_COLORS[i % STATS_COLORS.length]; });
-			elLegend.innerHTML = items.length ? items.map(function (it, i) {
-				var pct = total ? Math.round(it.value / total * 100) : 0;
-				return "<span class='opm-legend-item'><span class='opm-swatch' style='background:" + colors[i] + "'></span>" + it.label + " - " + fmt(it.value, unit) + " (" + pct + "%)</span>";
-			}).join('') : "<span class='opm-empty'>No data for this period.</span>";
-			if (chart) { chart.destroy(); }
-			chart = new Chart(elChart, {
-				type: 'doughnut',
-				data: { labels: labels, datasets: [{ data: values, backgroundColor: colors, borderColor: '#fff', borderWidth: 2 }] },
-				options: {
-					responsive: true, maintainAspectRatio: false, cutout: '55%',
-					plugins: { legend: { display: false },
-						tooltip: { bodyFont: { size: STATS_FONT }, titleFont: { size: STATS_FONT },
-							callbacks: { label: function (ctx) {
-								var v = ctx.parsed; var pct = total ? Math.round(v / total * 100) : 0;
-								return ' ' + ctx.label + ': ' + fmt(v, unit) + ' (' + pct + '%)';
-							} } } }
-				}
-			});
-		});
-	}
-	if (elType) { elType.addEventListener('change', function () { type = elType.value; load(); }); }
-	load();
-}
-
 /* statsCombinedStatistics(cfg): the Statistics page. Three period pies
  * (monthly, yearly, fiscal) in a row, each with its own prev/next navigator
  * and quantitative legend; a shared breakdown-type selector drives all three.

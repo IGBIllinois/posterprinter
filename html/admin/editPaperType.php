@@ -9,7 +9,7 @@ if (isset($_POST['removePaperType'])) {
 	$papertype = new papertype($db,$paperTypeId);
 	$papertype->delete();
 
-	header("Location: paperTypes.php");
+	header("Location: serviceOptions.php");
 
 }
 elseif (isset($_POST['makeDefault'])) {
@@ -17,7 +17,7 @@ elseif (isset($_POST['makeDefault'])) {
 	$paperTypeId = $_POST['paperTypeId'];
 	$papertype = new papertype($db,$paperTypeId);
 	$papertype->set_default();
-	header("Location: paperTypes.php");
+	header("Location: serviceOptions.php");
 }
 elseif (isset($_POST['editPaperType'])) {
 	csrf_check($session);
@@ -29,7 +29,7 @@ elseif (isset($_POST['editPaperType'])) {
 	$default = $papertype->get_default();
 	$result = $papertype->update($name,$cost,$width);
 	if ($result['RESULT']) { 
-		header("Location: paperTypes.php"); 
+		header("Location: serviceOptions.php"); 
 
 	}
 	

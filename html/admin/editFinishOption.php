@@ -7,14 +7,14 @@ if (isset($_POST['removeFinishOption'])) {
 	csrf_check($session);
 	$finishoption = new finishoption($db,$_POST['finishOptionId']);	
 	$finishoption->delete();	
-	header("Location: finishOptions.php");
+	header("Location: serviceOptions.php");
 
 }
 elseif (isset($_POST['makeDefault'])) {
 	csrf_check($session);
 	$finishoption = new finishoption($db,$_POST['finishOptionId']);
 	$finishoption->set_default();
-	header("Location: finishOptions.php");
+	header("Location: serviceOptions.php");
 }
 elseif (isset($_POST['editFinishOption'])) {
 	csrf_check($session);
@@ -28,7 +28,7 @@ elseif (isset($_POST['editFinishOption'])) {
 	$finishoption = new finishoption($db,$_POST['finishOptionId']);
 	$default = $finishoption->get_default();
 	$result = $finishoption->update($name,$cost,$maxWidth,$maxLength);
-	if ($result['RESULT']) { header("Location: finishOptions.php"); }
+	if ($result['RESULT']) { header("Location: serviceOptions.php"); }
 }
 
 elseif (isset($_GET['finishOptionId'])) {

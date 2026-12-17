@@ -11,7 +11,7 @@ if (isset($_POST['addPaperType'])) {
 	$default = $_POST['default'];
 	$papertype = new papertype($db);
 	$result = $papertype->create($name,$cost,$width,$default);
-	if ($result['RESULT']) { header("Location: paperTypes.php"); }
+	if ($result['RESULT']) { header("Location: serviceOptions.php"); }
 
 }
 

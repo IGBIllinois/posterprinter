@@ -15,7 +15,7 @@ if (isset($_POST['addFinishOption'])) {
 	
 	$finishoption = new finishoption($db);	
 	$result = $finishoption->create($name,$cost,$maxWidth,$maxLength,$default);
-	if ($result['RESULT']) { header('Location: finishOptions.php'); }
+	if ($result['RESULT']) { header('Location: serviceOptions.php'); }
 	
 }
 

@@ -35,46 +35,6 @@ function stats_year($session, $min_year, $max_year, $default)
 	return max((int) $min_year, min($y, (int) $max_year));
 }
 
-// Same idea for the month (monthly page only).
-function stats_month($session, $default)
-{
-	if (isset($_GET['reset'])) {
-		$session->set_session(array('stats_month' => ''));
-		$m = (int) $default;
-	}
-	elseif (isset($_GET['month'])) {
-		$m = (int) $_GET['month'];
-		$session->set_session(array('stats_month' => $m));
-	}
-	elseif ($session->get_var('stats_month') !== null && $session->get_var('stats_month') !== '') {
-		$m = (int) $session->get_var('stats_month');
-	}
-	else {
-		$m = (int) $default;
-	}
-	return max(1, min($m, 12));
-}
-
-// Shared breakdown-pie controls/markup for the Monthly/Fiscal/Yearly pages.
-function stats_pie_select()
-{
-	$types = array('finishoptions' => 'Finish Options', 'papertypes' => 'Paper Types');
-	$out = "<select id='pieType' class='form-select form-select-sm' style='width:auto'>";
-	foreach ($types as $v => $l) {
-		$out .= "<option value='" . htmlspecialchars($v, ENT_QUOTES) . "'>" . htmlspecialchars($l, ENT_QUOTES) . "</option>";
-	}
-	$out .= "</select>";
-	return $out;
-}
-
-function stats_pie_html()
-{
-	return "<div class='pie-wrap'>"
-		. "<div id='pieLegend' class='opm-legend'></div>"
-		. "<div class='pie-canvas'><canvas id='pieChart' role='img' aria-label='Breakdown chart'></canvas></div>"
-		. "</div>";
-}
-
 function render_stats_dashboard(array $o)
 {
 	$h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
