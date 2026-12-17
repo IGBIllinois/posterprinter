@@ -9,3 +9,6 @@
  * keeps ~1080p screens at today's size; the 30px ceiling caps very wide
  * displays. */
 html { font-size: clamp(16px, 0.68vw, 30px); }
+
+/* Give the order-page tables the same subtle gray header as the admin tables. */
+.table thead th, .table thead td { background: #f1f3f5; }

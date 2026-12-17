@@ -97,9 +97,9 @@ require_once 'includes/header.inc.php';
 						<span id='dimensionStatus' class='fst-italic' style='color:#666;'></span>
 					</div>
 				</div>
-				<div class='form-check mt-2'>
-					<input class='form-check-input' type='checkbox' id='dimensionsConfirmed' value='1'>
-					<label class='form-check-label' for='dimensionsConfirmed'>
+				<div class='mt-2'>
+					<input type='checkbox' id='dimensionsConfirmed' value='1' style='margin: 0 0.4rem 0 0; vertical-align: middle; width: 1.1rem; height: 1.1rem; cursor: pointer;'>
+					<label for='dimensionsConfirmed' style='cursor: pointer; vertical-align: middle;'>
 						<strong>I confirm these dimensions are correct for my poster.</strong>
 					</label>
 				</div>
