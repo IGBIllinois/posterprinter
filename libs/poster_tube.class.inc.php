@@ -63,7 +63,7 @@ class poster_tube {
 					'MESSAGE'=>$message);
 		}
 		else {
-			$result = getPosterTubeInfo($db);
+			$result = self::getPosterTubeInfo($db);
 			$posterTube_id = $result[0]['id'];
 			$update_sql = "UPDATE posterTube SET posterTube_available=0 WHERE posterTube_id=:postertube_id LIMIT 1";
 			$update_parameters = array(

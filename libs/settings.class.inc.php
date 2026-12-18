@@ -49,7 +49,7 @@ class settings {
 		if (defined("ENABLED") && is_bool(ENABLED)) {
                         return ENABLED;
                 }
-                return self::ENABLE;
+                return self::ENABLED;
 
 	}
 	public static function get_poster_dir() {

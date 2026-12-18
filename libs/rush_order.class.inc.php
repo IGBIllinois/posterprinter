@@ -65,7 +65,7 @@ class rush_order {
 		}
 		else {
 
-			$result = getRushOrderInfo($db);
+			$result = self::getRushOrderInfo($db);
 			$rushOrder_id = $result[0]['id'];
 			$update_sql = "UPDATE rushOrder SET rushOrder_available=0 WHERE rushOrder_id=:rushorder_id";
 			$update_parameters = array(

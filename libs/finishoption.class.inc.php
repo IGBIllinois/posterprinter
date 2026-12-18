@@ -151,7 +151,7 @@ class finishoption {
                 $this->remove_default_finishoption();
 		$sql =  "UPDATE finishOptions SET finishOptions_default=1 WHERE finishOptions_id=:finishoptions_id LIMIT 1";
 		$parameters = array(
-                        ':finishoption_id'=>$this->get_id()
+                        ':finishoptions_id'=>$this->get_id()
                 );
                 return $this->db->non_select_query($sql,$parameters);
 

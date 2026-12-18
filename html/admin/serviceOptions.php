@@ -18,7 +18,7 @@ if (isset($_POST['updatePosterTube'])) {
 }
 elseif (isset($_POST['updateRushOrder'])) {
 	csrf_check($session);
-	$result = poster_tube::updateRushOrder($db,$_POST['rushOrderCost']);
+	$result = rush_order::updateRushOrder($db,$_POST['rushOrderCost']);
 	$message = functions::alert($result['MESSAGE'],$result['RESULT']);
 }
 

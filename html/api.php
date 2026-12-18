@@ -375,6 +375,19 @@ case 'upload':
         fail('Error storing uploaded file on the server.', 500);
     }
 
+    // Defense in depth: reject a file whose actual bytes sniff as a script or
+    // executable even though the extension passed. A real poster never does.
+    if (class_exists('finfo')) {
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file(poster::get_tmp_path() . '/' . $tmpName);
+        $blocked = ['text/x-php', 'application/x-php', 'application/x-httpd-php', 'text/html',
+                    'text/x-shellscript', 'application/x-executable', 'application/x-sharedlib',
+                    'application/x-dosexec'];
+        if (in_array($mime, $blocked, true)) {
+            @unlink(poster::get_tmp_path() . '/' . $tmpName);
+            fail('That file could not be accepted. Please upload a valid poster file.');
+        }
+    }
+
     $ext  = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
     $dims = in_array($ext, DIMENSION_DETECTABLE_EXTS, true)
         ? extract_dimensions(poster::get_tmp_path() . '/' . $tmpName, $ext)
