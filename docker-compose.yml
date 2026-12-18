@@ -37,6 +37,7 @@ services:
       # Loaded in filename order, on an empty data dir only (first boot).
       - ./sql/posterprinter.sql:/docker-entrypoint-initdb.d/01-posterprinter.sql:ro
       - ./sql/update-2.0.sql:/docker-entrypoint-initdb.d/02-update-2.0.sql:ro
+      - ./sql/perf-indexes.sql:/docker-entrypoint-initdb.d/03-perf-indexes.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s

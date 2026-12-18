@@ -56,8 +56,9 @@ switch ($metric) {
 			$data[(string) $y] = $counts;
 			$sales[(string) $y] = $msales;
 
-			$ys = new statistics($db, $y . '/01/01', $y . '/12/31');
-			$totals[(string) $y] = array('orders' => (int) $ys->orders(), 'sales' => round((float) $ys->cost(), 2));
+			// Year totals are the monthly data summed - avoids two more full
+			// aggregate queries per year, and keeps the total equal to the bars.
+			$totals[(string) $y] = array('orders' => array_sum($counts), 'sales' => round(array_sum($msales), 2));
 		}
 
 		if (isset($_GET['store'])) {

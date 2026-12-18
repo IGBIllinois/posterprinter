@@ -1,0 +1,12 @@
+-- Performance indexes for the statistics / Order Trends queries.
+--
+-- Additive and idempotent: this only creates an index object, it never alters
+-- or deletes any row data. It is mounted into the Docker DB init so a fresh
+-- Docker database (redeploy on an empty volume) gets it automatically. Apply it
+-- to an existing/production database deliberately, when you are ready:
+--
+--   ALTER TABLE orders ADD INDEX IF NOT EXISTS idx_orders_status_time (orders_status, orders_timeCreated);
+--
+-- The composite (status, time) order serves the stats filter
+-- "orders_status='Completed' AND orders_timeCreated >= ? AND < ?".
+ALTER TABLE orders ADD INDEX IF NOT EXISTS idx_orders_status_time (orders_status, orders_timeCreated);

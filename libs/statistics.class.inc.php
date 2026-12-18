@@ -145,14 +145,16 @@ class statistics {
 	}
 
 	public function ordersPerMonth($year) {
+		// Range filter instead of YEAR(col)= so an index on orders_timeCreated can
+		// be used rather than a full scan; identical result for a calendar year.
 		$sql = "SELECT MONTH(orders_timeCreated) as month,COUNT(1) AS count ";
 		$sql .= "FROM orders ";
-		$sql .= "LEFT JOIN rushOrder ON orders.orders_rushOrderId=rushOrder.rushOrder_id ";
-		$sql .= "WHERE YEAR(orders_timeCreated)=:year ";
+		$sql .= "WHERE orders_timeCreated >= :year_start AND orders_timeCreated < :year_end ";
 		$sql .= "AND orders.orders_status='Completed' ";
 		$sql .= "GROUP BY MONTH(orders_timeCreated)";
 		$parameters = array(
-			':year'=>$year
+			':year_start'=>((int) $year) . '-01-01 00:00:00',
+			':year_end'=>((int) $year + 1) . '-01-01 00:00:00'
 		);
 		$result = $this->db->query($sql,$parameters);
 		return $this->get_month_array($result,"month","count");
@@ -160,11 +162,12 @@ class statistics {
 	public function salesPerMonth($year) {
 		$sql = "SELECT MONTH(orders_timeCreated) as month,SUM(orders_totalCost) AS sales ";
 		$sql .= "FROM orders ";
-		$sql .= "WHERE YEAR(orders_timeCreated)=:year ";
+		$sql .= "WHERE orders_timeCreated >= :year_start AND orders_timeCreated < :year_end ";
 		$sql .= "AND orders.orders_status='Completed' ";
 		$sql .= "GROUP BY MONTH(orders_timeCreated)";
 		$parameters = array(
-			':year'=>$year
+			':year_start'=>((int) $year) . '-01-01 00:00:00',
+			':year_end'=>((int) $year + 1) . '-01-01 00:00:00'
 		);
 		$result = $this->db->query($sql,$parameters);
 		return $this->get_month_array($result,"month","sales");
