@@ -175,6 +175,19 @@ class functions {
 
         }
 
+        //getAllPaperTypes()
+        //$db - database object
+        //returns array of all paper types, available or not, with the
+        //available flag - for admin management (showing/toggling availability)
+        public static function getAllPaperTypes($db) {
+                $sql = "SELECT paperTypes_id as id, paperTypes_name as name, ";
+                $sql .= "paperTypes_cost as cost, paperTypes_width as width, ";
+                $sql .= "paperTypes_default, paperTypes_available as available ";
+                $sql .= "FROM paperTypes ";
+                $sql .= "ORDER BY paperTypes_cost ASC";
+                return $db->query($sql);
+        }
+
         //getValidPaperTypes()
         //$db - database object
         //$width - integer - width in inches
@@ -207,6 +220,20 @@ class functions {
                 $sql .= "finishOptions_maxLength as maxLength, finishOptions_default ";
                 $sql .= "FROM finishOptions ";
                 $sql .= "WHERE finishOptions_available=1 ";
+                $sql .= "ORDER BY finishOptions_cost ASC";
+                return $db->query($sql);
+        }
+
+        //getAllFinishOptions()
+        //$db - database object
+        //returns array of all finish options, available or not, with the
+        //available flag - for admin management (showing/toggling availability)
+        public static function getAllFinishOptions($db) {
+                $sql = "SELECT finishOptions_id as id, finishOptions_name as name, ";
+                $sql .= "finishOptions_cost as cost, finishOptions_maxWidth as maxWidth, ";
+                $sql .= "finishOptions_maxLength as maxLength, finishOptions_default, ";
+                $sql .= "finishOptions_available as available ";
+                $sql .= "FROM finishOptions ";
                 $sql .= "ORDER BY finishOptions_cost ASC";
                 return $db->query($sql);
         }

@@ -111,6 +111,18 @@ class finishoption {
 
 	}
 
+	//set_available()
+	//$available - bool/int - whether users can see and select this finish option
+	//returns the result of the update query
+	public function set_available($available) {
+		$sql = "UPDATE finishOptions SET finishOptions_available=:available WHERE finishOptions_id=:finishoption_id LIMIT 1";
+		$parameters = array(
+			':available'=>($available ? 1 : 0),
+			':finishoption_id'=>$this->get_id()
+		);
+		return $this->db->non_select_query($sql,$parameters);
+	}
+
         //update()
         //$name - string - name of finish option
         //$cost - decimal - cost of the finish option

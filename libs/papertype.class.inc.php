@@ -103,6 +103,18 @@ class papertype {
 
 	}
 
+	//set_available()
+	//$available - bool/int - whether users can see and select this paper type
+	//returns the result of the update query
+	public function set_available($available) {
+		$sql = "UPDATE paperTypes SET paperTypes_available=:available WHERE paperTypes_id=:papertype_id LIMIT 1";
+		$parameters = array(
+			':available'=>($available ? 1 : 0),
+			':papertype_id'=>$this->get_id()
+		);
+		return $this->db->non_select_query($sql,$parameters);
+	}
+
 	//update()
         //$name - string - name of paper type
         //$cost - decimal - cost of paper type
