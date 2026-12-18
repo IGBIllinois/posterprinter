@@ -27,13 +27,17 @@ foreach ($paperTypes as $paperType) {
     $paperTypes_html .= "</tr>";
 }
 
+// Finish options for the merged "Order Options" table below. "None" is the
+// absence of a finish, not something to advertise, so it is skipped; a finish
+// the admin marks unavailable (e.g. lamination) never reaches getFinishOptions.
 $finishOptions = functions::getFinishOptions($db);
-$finishOptions_html = "";
+$orderOptions_html = "";
 foreach ($finishOptions as $finishOption) {
-    $finishOptions_html .= "<tr>";
-    $finishOptions_html .= "<td class='right'>$" . $finishOption['cost'] . "</td>\n";
-    $finishOptions_html .= "<td class='center'>" . htmlspecialchars($finishOption['name'], ENT_QUOTES) . "</td>\n";
-    $finishOptions_html .= "</tr>";
+    if (rules::finish_is_none((int) $finishOption['id'])) { continue; }
+    $orderOptions_html .= "<tr>";
+    $orderOptions_html .= "<td>" . htmlspecialchars($finishOption['name'], ENT_QUOTES) . "</td>";
+    $orderOptions_html .= "<td>$" . $finishOption['cost'] . "</td>";
+    $orderOptions_html .= "</tr>\n";
 }
 
 $start_url = 'order.php?session=' . urlencode($session->get_session_id());
@@ -89,43 +93,31 @@ $start_url = 'order.php?session=' . urlencode($session->get_session_id());
 <hr>
 
 <div class='row'>
-<div class='col-md-6 col-lg-6 col-xl-6'>
-<table class='table table-bordered table-sm'>
+<div class='col-md-7 col-lg-8'>
+<table class='table table-bordered table-sm mb-0'>
 <thead>
 <tr><th colspan='3'>Available Paper Types</th></tr>
 <tr><td colspan='3'><em>Below are the available paper types along with the maximum width for that type of paper. The cost is per an inch.</em></td></tr>
 </thead>
 <?php echo $paperTypes_html; ?>
 </table>
-</div>
-<div class='col-md-6 col-lg-6 col-xl-6'>
 <table class='table table-bordered table-sm'>
 <thead>
-<tr><th colspan='3'>Available Finish Options</th></tr>
-<tr><td colspan='3'><em>Below are the available finish options along with the maximum width for that type of paper. The cost is a flat fee.</em></td></tr>
+<tr><th colspan='2'>Order Options</th></tr>
+<tr><td colspan='2'><em>Optional finishes and add-ons. Each is a flat fee.</em></td></tr>
 </thead>
-<?php echo $finishOptions_html; ?>
+<?php echo $orderOptions_html; ?>
+<tr><td>Rush Order</td><td>$<?php echo rush_order::getRushOrderCost($db); ?></td></tr>
+<tr><td>Poster Tube</td><td>$<?php echo poster_tube::getPosterTubeCost($db); ?></td></tr>
 </table>
 </div>
-</div>
-<div class='row'>
-<div class='col-md-6 col-lg-6 col-xl-6'>
+<div class='col-md-5 col-lg-4'>
 <table class='table table-bordered table-sm'>
 <thead>
 <tr><th colspan='3'>Allowed File Types</th></tr>
 <tr><td colspan='3'><em>Below are the list of allowed file types.  If your file type is not on the list, please email us.</em></td></tr>
 </thead>
 <?php echo html::get_filetypes_table(); ?>
-</table>
-</div>
-<div class='col-md-6 col-lg-6 col-xl-6'>
-<table class='table table-bordered table-sm'>
-<thead>
-	<tr><th colspan='2'>Other Options</th></tr>
-	<tr><td colspan='2'><em>Below are the list of other options we provide</em></td></tr>
-</thead>
-	<tr><td>Rush Order</td><td>$<?php echo rush_order::getRushOrderCost($db); ?></td></tr>
-	<tr><td>Poster Tube</td><td>$<?php echo poster_tube::getPosterTubeCost($db); ?></td></tr>
 </table>
 </div>
 </div>

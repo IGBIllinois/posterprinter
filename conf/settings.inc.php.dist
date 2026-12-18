@@ -44,7 +44,7 @@ define("UNOCONV_EXEC","/usr/bin/unoconv");
 define("ORDER_TIME",72);
 define("RUSH_ORDER_TIME",24);
 define("PRINTER_MAX_LENGTH",200);
-define("VALID_FILETYPES","ppt,pptx,pdf,jpg,tiff");
+define("VALID_FILETYPES","pptx,pdf,jpg,tiff");
 define("BOA_CFOP","");
 define("BOA_ACTIVITY_CODE","");
 define("CFOP_API_KEY","");

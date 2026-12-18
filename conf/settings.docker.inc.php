@@ -60,7 +60,7 @@ define("PRINTER_MAX_WIDTH",  $pp_int('PP_PRINTER_MAX_WIDTH', 60));
 define("PRINTER_MAX_LENGTH", $pp_int('PP_PRINTER_MAX_LENGTH', 200));
 define("ORDER_TIME",         $pp_int('PP_ORDER_TIME', 72));
 define("RUSH_ORDER_TIME",    $pp_int('PP_RUSH_ORDER_TIME', 24));
-define("VALID_FILETYPES",    $pp_str('PP_VALID_FILETYPES', 'ppt,pptx,pdf,jpg,tiff'));
+define("VALID_FILETYPES",    $pp_str('PP_VALID_FILETYPES', 'pptx,pdf,jpg,tiff'));
 define("UNOCONV_EXEC",       $pp_str('PP_UNOCONV_EXEC', '/usr/bin/unoconv'));
 
 // --- Billing / integration -------------------------------------------------
