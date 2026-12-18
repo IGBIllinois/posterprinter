@@ -78,11 +78,11 @@ function statsOrdersCombined(cfg) {
 
 	function setWidth() {
 		if (!elChartwrap) { return; }
-		// Start at about a third of the panel and grow with the number of bar
-		// groups (years) on screen, up to full width. The average and a single
-		// year sit at the ~33% floor; more years widen it toward 100%.
+		// Start near three-quarters of the panel and grow with the number of
+		// bar groups (years) on screen, up to full width. The average and a
+		// single year sit at the ~70% floor; each extra year widens it to full.
 		var seriesN = (mode === 'avg') ? 1 : Math.max(1, years.length);
-		var pct = Math.min(100, 33 + (seriesN - 1) * 12);
+		var pct = Math.min(100, 70 + (seriesN - 1) * 10);
 		elChartwrap.style.maxWidth = pct + '%';
 	}
 
