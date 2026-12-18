@@ -31,10 +31,18 @@ elseif (isset($_POST['editFinishOption'])) {
 	if ($result['RESULT']) { header("Location: serviceOptions.php"); }
 }
 
+elseif (isset($_POST['setAvailable'])) {
+	csrf_check($session);
+	$finishOptionId = $_POST['finishOptionId'];
+	$finishoption = new finishoption($db,$finishOptionId);
+	$finishoption->set_available(!empty($_POST['available']) ? 1 : 0);
+	header("Location: editFinishOption.php?finishOptionId=" . (int) $finishOptionId);
+	exit;
+}
 elseif (isset($_GET['finishOptionId'])) {
 	$finishOptionId = $_GET['finishOptionId'];
 	$finishoption = new finishoption($db,$finishOptionId);
-	if ($finishoption->get_available()) {
+	if ($finishoption->get_id()) {
 		$name = $finishoption->get_name();
 		$cost = $finishoption->get_cost();
 		$maxWidth = $finishoption->get_max_width();
@@ -109,6 +117,12 @@ else
 		echo "<button class='btn btn-danger' type='submit' name='removeFinishOption' onClick='return confirmDelete()'>Remove Finish Option</button>"; 
 	} 
 	?>
+</form>
+<form method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>?finishOptionId=<?php echo (int) $finishOptionId; ?>' class='mt-3'>
+<?php echo csrf_field($session); ?>
+<input type='hidden' name='finishOptionId' value='<?php echo (int) $finishOptionId; ?>'>
+<input type='hidden' name='setAvailable' value='1'>
+<label><input type='checkbox' name='available' value='1' <?php if (!empty($available)) { echo 'checked'; } ?> onchange='this.form.submit()'> Available (visible and selectable to users)</label>
 </form>
 <br>
 <?php 

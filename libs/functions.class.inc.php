@@ -221,7 +221,7 @@ class functions {
                 $sql .= "FROM finishOptions ";
                 $sql .= "WHERE finishOptions_available=1 ";
                 $sql .= "ORDER BY finishOptions_cost ASC";
-                return $db->query($sql);
+                return self::filter_hidden_finishes($db->query($sql));
         }
 
         //getAllFinishOptions()
@@ -235,7 +235,20 @@ class functions {
                 $sql .= "finishOptions_available as available ";
                 $sql .= "FROM finishOptions ";
                 $sql .= "ORDER BY finishOptions_cost ASC";
-                return $db->query($sql);
+                return self::filter_hidden_finishes($db->query($sql));
+        }
+
+        //filter_hidden_finishes()
+        //drops finish options that are permanently hidden site-wide
+        //(see rules::HIDDEN_FINISH_NAMES - e.g. foam core, gator board)
+        private static function filter_hidden_finishes($rows) {
+                if (!is_array($rows)) { return $rows; }
+                $out = array();
+                foreach ($rows as $r) {
+                        if (isset($r['name']) && rules::finish_name_hidden($r['name'])) { continue; }
+                        $out[] = $r;
+                }
+                return $out;
         }
 
         //getValidFinishOptions()
@@ -257,7 +270,7 @@ class functions {
                         ':width'=>$width,
                         ':length'=>$length
                 );
-                return $db->query($sql,$parameters);
+                return self::filter_hidden_finishes($db->query($sql,$parameters));
 
         }
 

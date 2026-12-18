@@ -35,6 +35,14 @@ elseif (isset($_POST['editPaperType'])) {
 	
 	
 }
+elseif (isset($_POST['setAvailable'])) {
+	csrf_check($session);
+	$paperTypeId = $_POST['paperTypeId'];
+	$papertype = new papertype($db,$paperTypeId);
+	$papertype->set_available(!empty($_POST['available']) ? 1 : 0);
+	header("Location: editPaperType.php?paperTypeId=" . (int) $paperTypeId);
+	exit;
+}
 elseif (isset($_GET['paperTypeId'])) {
 	$paperTypeId = $_GET['paperTypeId'];
 	$papertype = new papertype($db,$paperTypeId);
@@ -42,7 +50,7 @@ elseif (isset($_GET['paperTypeId'])) {
 	$name = $papertype->get_name();
 	$cost = $papertype->get_cost();
 	$width = $papertype->get_width();
-	$available = $papertype->get_width();
+	$available = $papertype->get_available();
 	$default = $papertype->get_default();
 	
 }
@@ -102,6 +110,12 @@ else
 		echo "<input class='btn btn-danger' type='submit' name='removePaperType' value='Remove Paper Type' onClick='return confirmDelete()'>"; 
 	} 
 	?>
+</form>
+<form method='post' action='<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES); ?>?paperTypeId=<?php echo (int) $paperTypeId; ?>' class='mt-3'>
+<?php echo csrf_field($session); ?>
+<input type='hidden' name='paperTypeId' value='<?php echo (int) $paperTypeId; ?>'>
+<input type='hidden' name='setAvailable' value='1'>
+<label><input type='checkbox' name='available' value='1' <?php if (!empty($available)) { echo 'checked'; } ?> onchange='this.form.submit()'> Available (visible and selectable to users)</label>
 </form>
 <br>
 <?php 

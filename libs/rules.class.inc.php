@@ -46,6 +46,19 @@ class rules {
 		return in_array($finishId, self::NO_FINISH_IDS, true);
 	}
 
+	// Finish options permanently removed from the whole site (admin lists, the
+	// landing page, the order form). Matched by normalized name so renamed or
+	// re-added duplicates stay hidden too.
+	const HIDDEN_FINISH_NAMES = ['foam core', 'gator board'];
+
+	public static function finish_name_hidden($name): bool {
+		$norm = strtolower(preg_replace('/[^A-Za-z0-9]/', '', (string) $name));
+		foreach (self::HIDDEN_FINISH_NAMES as $h) {
+			if ($norm === preg_replace('/[^A-Za-z0-9]/', '', $h)) { return true; }
+		}
+		return false;
+	}
+
 	// Length that gets billed: if the whole poster fits across the roll,
 	// it is fed short side first (bill the shorter side); otherwise the
 	// short side goes across and the long side is billed.

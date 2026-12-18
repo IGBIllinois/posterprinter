@@ -3,49 +3,16 @@
 //	serviceOptions.php
 //
 //	Combined admin page: Paper Types, Finish Options and Other Options
-//	(poster tube / rush order pricing), each in a card. The old standalone
-//	Paper Types and Finish Options pages were removed; otherOptions.php
-//	redirects here. Add/Edit still live on their own pages.
+//	(poster tube / rush order pricing), each in a card. Shows only the active
+//	paper types / finish options; availability is toggled on each item's edit
+//	screen, and items are added/managed from the Add pages. The old standalone
+//	pages were removed; otherOptions.php redirects here.
 //
-//	Each Paper Types / Finish Options row has an Available checkbox that
-//	toggles whether users can see and select it (AJAX, no reload). Data
-//	cells other than the name are width-capped and truncate with an
+//	Data cells other than the name are width-capped and truncate with an
 //	ellipsis; clicking one opens a detail box beneath that table.
 //
 require_once 'includes/main.inc.php';
 require_once 'includes/session.inc.php';
-
-// AJAX: toggle a paper type or finish option's availability. Returns JSON and
-// exits before any HTML is sent. The CSRF token is checked inline here rather
-// than via csrf_check(), which redirects to login - a fetch should get a JSON
-// error instead of a login page.
-if (isset($_POST['toggleAvailable'])) {
-	header('Content-Type: application/json');
-	$sent = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
-	$have = (string) $session->get_var('csrf_token');
-	if ($have === '' || !hash_equals($have, $sent)) {
-		echo json_encode(['success' => false, 'message' => 'Session expired. Please reload the page.']);
-		exit;
-	}
-	$id    = (int) ($_POST['id'] ?? 0);
-	$avail = !empty($_POST['available']) ? 1 : 0;
-	$kind  = $_POST['kind'] ?? '';
-	if ($kind === 'paper') {
-		$obj = new papertype($db, $id);
-	} elseif ($kind === 'finish') {
-		$obj = new finishoption($db, $id);
-	} else {
-		echo json_encode(['success' => false, 'message' => 'Unknown item type.']);
-		exit;
-	}
-	if (!$obj->get_id()) {
-		echo json_encode(['success' => false, 'message' => 'Item not found.']);
-		exit;
-	}
-	$ok = $obj->set_available($avail);
-	echo json_encode(['success' => (bool) $ok, 'available' => $avail]);
-	exit;
-}
 
 $message = "";
 if (isset($_POST['updatePosterTube'])) {
@@ -59,8 +26,6 @@ elseif (isset($_POST['updateRushOrder'])) {
 	$message = functions::alert($result['MESSAGE'],$result['RESULT']);
 }
 
-$csrf = csrf_token($session);
-
 // A data cell: width-capped, truncates with an ellipsis, click opens the detail
 // box. $label is the box-title prefix (the column header, or "Paper Type" for the
 // finish paper-types column); $display is the rendered cell HTML; $full is the
@@ -69,16 +34,10 @@ function svc_cell($label, $display, $full) {
 	return "<td class='svc-trunc' data-label='" . htmlspecialchars($label, ENT_QUOTES)
 		. "' data-full='" . htmlspecialchars($full, ENT_QUOTES) . "'>" . $display . "</td>";
 }
-// The Available checkbox cell (not a truncating/clickable data cell).
-function svc_avail_cell($kind, $id, $avail) {
-	return "<td class='text-center svc-avail-cell'><input type='checkbox' class='svc-avail' "
-		. "data-kind='" . htmlspecialchars($kind, ENT_QUOTES) . "' data-id='" . (int) $id . "'"
-		. ($avail ? " checked" : "") . "></td>";
-}
 
-// All paper types (available or not). Used for the rows below and for the
-// laminate-compatibility list shown per finish option.
-$paperTypes = functions::getAllPaperTypes($db);
+// Active paper types, used for the rows below and for the laminate-compatibility
+// list shown per finish option.
+$paperTypes = functions::getPaperTypes($db);
 
 $paperTypes_html = "";
 foreach ($paperTypes as $paperType) {
@@ -87,7 +46,6 @@ foreach ($paperTypes as $paperType) {
 	$cost  = '$' . $paperType['cost'];
 	$width = $paperType['width'] . '"';
 	$isDef = ($paperType['paperTypes_default'] == 1);
-	$avail = ((int) $paperType['available'] === 1);
 	$paperTypes_html .= "<tr>";
 	$paperTypes_html .= "<td><a href='editPaperType.php?paperTypeId=" . $id . "'>" . $name . "</a></td>";
 	$paperTypes_html .= svc_cell('Cost per Inch', htmlspecialchars($cost, ENT_QUOTES), $cost);
@@ -95,24 +53,22 @@ foreach ($paperTypes as $paperType) {
 	$paperTypes_html .= svc_cell('Default',
 		$isDef ? "<i class='fa fa-check' aria-hidden='true'></i>" : "",
 		$isDef ? 'Yes' : 'No');
-	$paperTypes_html .= svc_avail_cell('paper', $id, $avail);
 	$paperTypes_html .= "</tr>";
 }
 
 // Finish Options. The "Paper Types" column lists the paper types a finish can be
-// applied to: all of them, minus those that reject lamination when the finish is
-// a laminate finish (the only paper x finish constraint in the system).
-$finishOptions = functions::getAllFinishOptions($db);
+// applied to: all active ones, minus those that reject lamination when the finish
+// is a laminate finish.
+$finishOptions = functions::getFinishOptions($db);
 $finishOptions_html = "";
 foreach ($finishOptions as $fo) {
-	$id      = (int) $fo['id'];
-	$name    = htmlspecialchars($fo['name'], ENT_QUOTES);
-	$cost    = '$' . $fo['cost'];
-	$maxW    = $fo['maxWidth'] . '"';
-	$maxL    = $fo['maxLength'] . '"';
-	$isDef   = ($fo['finishOptions_default'] == 1);
-	$avail   = ((int) $fo['available'] === 1);
-	$isLam   = rules::finish_is_laminate($id);
+	$id    = (int) $fo['id'];
+	$name  = htmlspecialchars($fo['name'], ENT_QUOTES);
+	$cost  = '$' . $fo['cost'];
+	$maxW  = $fo['maxWidth'] . '"';
+	$maxL  = $fo['maxLength'] . '"';
+	$isDef = ($fo['finishOptions_default'] == 1);
+	$isLam = rules::finish_is_laminate($id);
 	$applicable = array();
 	foreach ($paperTypes as $pt) {
 		if ($isLam && rules::paper_rejects_laminate((int) $pt['id'])) { continue; }
@@ -128,7 +84,6 @@ foreach ($finishOptions as $fo) {
 		$isDef ? "<i class='fa fa-check' aria-hidden='true'></i>" : "",
 		$isDef ? 'Yes' : 'No');
 	$finishOptions_html .= svc_cell('Paper Type', htmlspecialchars($paperList, ENT_QUOTES), $paperList);
-	$finishOptions_html .= svc_avail_cell('finish', $id, $avail);
 	$finishOptions_html .= "</tr>";
 }
 
@@ -151,7 +106,6 @@ require_once 'includes/header.inc.php';
 	cursor: pointer;
 }
 .svc-opt-table td.svc-trunc.svc-sel { background-color: #cfe2ff; }
-.svc-avail-cell { text-align: center; }
 .svc-detail {
 	display: grid;
 	grid-template-rows: 0fr;
@@ -185,14 +139,14 @@ function confirmUpdate() { return confirm("Are you sure you wish to update?"); }
 <div class='stat-card svc-card'>
 	<div class='stat-card-head'>
 		<span class='stat-card-title'>Paper Types</span>
-		<a class='btn btn-primary btn-sm' href='addPaperType.php'>New Paper Type</a>
+		<a class='btn btn-primary btn-sm' href='addPaperType.php'>Add Paper Type</a>
 	</div>
 	<table class='table table-sm table-bordered table-striped mb-0 svc-opt-table'>
 		<colgroup>
-			<col style='width:34%'><col style='width:18%'><col style='width:18%'><col style='width:15%'><col style='width:15%'>
+			<col style='width:40%'><col style='width:20%'><col style='width:20%'><col style='width:20%'>
 		</colgroup>
 		<thead class='table-light'>
-		<tr><th>Name</th><th>Cost per Inch</th><th>Max Width</th><th>Default</th><th>Available</th></tr>
+		<tr><th>Name</th><th>Cost per Inch</th><th>Max Width</th><th>Default</th></tr>
 		</thead>
 		<tbody>
 <?php echo $paperTypes_html; ?>
@@ -204,14 +158,14 @@ function confirmUpdate() { return confirm("Are you sure you wish to update?"); }
 <div class='stat-card svc-card'>
 	<div class='stat-card-head'>
 		<span class='stat-card-title'>Finish Options</span>
-		<a class='btn btn-primary btn-sm' href='addFinishOption.php'>New Finish Option</a>
+		<a class='btn btn-primary btn-sm' href='addFinishOption.php'>Add Finish Option</a>
 	</div>
 	<table class='table table-sm table-bordered table-striped mb-0 svc-opt-table'>
 		<colgroup>
-			<col style='width:22%'><col style='width:12%'><col style='width:12%'><col style='width:12%'><col style='width:10%'><col style='width:20%'><col style='width:12%'>
+			<col style='width:24%'><col style='width:13%'><col style='width:13%'><col style='width:13%'><col style='width:12%'><col style='width:25%'>
 		</colgroup>
 		<thead class='table-light'>
-		<tr><th>Name</th><th>Cost</th><th>Max Width</th><th>Max Length</th><th>Default</th><th>Paper Types</th><th>Available</th></tr>
+		<tr><th>Name</th><th>Cost</th><th>Max Width</th><th>Max Length</th><th>Default</th><th>Paper Types</th></tr>
 		</thead>
 		<tbody>
 <?php echo $finishOptions_html; ?>
@@ -249,7 +203,6 @@ function confirmUpdate() { return confirm("Are you sure you wish to update?"); }
 
 <script>
 (function () {
-	var CSRF = <?php echo json_encode($csrf); ?>;
 	var selectedCell = null;
 
 	function boxFor(cell) {
@@ -289,32 +242,7 @@ function confirmUpdate() { return confirm("Are you sure you wish to update?"); }
 			else { openDetail(cell); }
 			return;
 		}
-		// A click anywhere else that is not inside the open box dismisses it.
 		if (!ev.target.closest('.svc-detail')) { closeDetail(); }
-	});
-
-	document.querySelectorAll('input.svc-avail').forEach(function (cb) {
-		cb.addEventListener('change', function () {
-			var self = this;
-			var want = self.checked ? 1 : 0;
-			self.disabled = true;
-			var fd = new FormData();
-			fd.append('toggleAvailable', '1');
-			fd.append('csrf_token', CSRF);
-			fd.append('kind', self.getAttribute('data-kind'));
-			fd.append('id', self.getAttribute('data-id'));
-			fd.append('available', want);
-			fetch(window.location.href, { method: 'POST', body: fd, credentials: 'same-origin' })
-				.then(function (r) { return r.json(); })
-				.then(function (j) {
-					if (!j || !j.success) {
-						self.checked = !want;
-						alert((j && j.message) ? j.message : 'Could not update availability.');
-					}
-				})
-				.catch(function () { self.checked = !want; alert('Could not update availability.'); })
-				.finally(function () { self.disabled = false; });
-		});
 	});
 })();
 </script>
