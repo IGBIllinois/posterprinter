@@ -46,8 +46,8 @@ class papertype {
                         $error = true;
                 }
 
-                if (($width == "") || ($width > settings::get_printer_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $width))) {
-                        $message .= functions::alert("Please enter a valid width.  The maximum is " . settings::get_printer_max_width(),0);
+                if (($width == "") || ($width > settings::get_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $width))) {
+                        $message .= functions::alert("Please enter a valid width.  The maximum is " . settings::get_max_width(),0);
                         $error = true;
                 }
 
@@ -156,8 +156,8 @@ class papertype {
 			$message .= functions::alert("Please enter a valid cost",0);
 			$error = true;
 		}
-		if (($width == "") || ($width > settings::get_printer_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $width))) {
-			$message .= functions::alert("Please enter a valid width.  The maximum is " . settings::get_printer_max_width(),0);
+		if (($width == "") || ($width > settings::get_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $width))) {
+			$message .= functions::alert("Please enter a valid width.  The maximum is " . settings::get_max_width(),0);
 			$error = true;
 		}
 		if ($error) {

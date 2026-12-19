@@ -48,8 +48,8 @@ class finishoption {
                         $errors++;
                 }
 
-                if (($max_width == "") || ($max_width > settings::get_printer_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $max_width))) {
-                        $message .= functions::alert("Please enter a valid Max Width. Maximum is " . settings::get_printer_max_width() . " inches",0);
+                if (($max_width == "") || ($max_width > settings::get_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $max_width))) {
+                        $message .= functions::alert("Please enter a valid Max Width. Maximum is " . settings::get_max_width() . " inches",0);
                         $errors++;
                 }
                 if (($max_length == "") || !(preg_match("/^[0-9]{1,3}$/", $max_length))) {
@@ -167,8 +167,8 @@ class finishoption {
 			$message .= functions::alert("Please enter a valid cost",0);
 			$errors++;
 		}
-		if (($maxWidth == "") || ($maxWidth > settings::get_printer_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $maxWidth))) {
-			$message .= functions::alert("Please enter a valid Max Width. Maximum is " . settings::get_printer_max_width() . " inches",0);
+		if (($maxWidth == "") || ($maxWidth > settings::get_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $maxWidth))) {
+			$message .= functions::alert("Please enter a valid Max Width. Maximum is " . settings::get_max_width() . " inches",0);
 			$errors++;
 		}
 		if (($maxLength == "") || !(preg_match("/^[0-9]{1,3}$/", $maxLength))) {

@@ -116,23 +116,38 @@ require_once 'includes/header.inc.php';
 		<tr><th class='text-end'>$ / inch</th><th>Paper Type</th><th>Max Width</th><th></th></tr>
 		</thead>
 		<tbody id='paperTypesBody'></tbody>
+		<tbody id='finishHeader' style='display:none;'>
+		<tr><th colspan='4' class='table-light'>Finish Options</th></tr>
+		</tbody>
+		<tbody id='finishOptionsBody' style='display:none;'></tbody>
+		<tbody>
+		<tr><th colspan='4' class='table-light'>Other Options</th></tr>
+		<tr>
+			<td class='align-middle' style='width: 9rem;'>Poster Tube</td>
+			<td class='align-middle' id='posterTubeCost'></td>
+			<td></td>
+			<td class='text-center align-middle' style='width: 8rem;'><input type='checkbox' id='posterTube' name='posterTube' value='1'
+				style='margin: 0; vertical-align: middle; width: 1.1rem; height: 1.1rem; cursor: pointer;'></td>
+		</tr>
+		<tr id='rushOrderRow' style='display:none;'>
+			<td class='align-middle'>Rush Order</td>
+			<td class='align-middle' id='rushOrderCost'></td>
+			<td></td>
+			<td class='text-center align-middle'><input type='checkbox' checked disabled
+				style='margin: 0; vertical-align: middle; width: 1.1rem; height: 1.1rem;'></td>
+		</tr>
+		</tbody>
 	</table>
 </div>
 <div class='row'>
 	<table class='table table-bordered table-sm'>
 		<thead>
-		<tr><th colspan='3'>Other Options</th></tr>
-		<tr><td colspan='3'><em>Choose a pickup option. Pickup hours are Mon&ndash;Fri, 8am&ndash;4:30pm, excluding weekends and holidays.</em></td></tr>
+		<tr><th>Pick-up</th></tr>
+		<tr><td><em>Choose a pickup option. Pickup hours are Mon&ndash;Fri, 8am&ndash;4:30pm, excluding weekends and holidays.</em></td></tr>
 		</thead>
 		<tbody>
 		<tr>
-			<td class='text-end align-middle' style='width: 9rem;'>Poster Tube</td>
-			<td class='align-middle' id='posterTubeCost'></td>
-			<td class='text-center align-middle' style='width: 8rem;'><input type='checkbox' id='posterTube' name='posterTube' value='1'
-				style='margin: 0; vertical-align: middle; width: 1.1rem; height: 1.1rem; cursor: pointer;'></td>
-		</tr>
-		<tr>
-			<td colspan='3' class='align-middle'>
+			<td class='align-middle'>
 				<div class='pickup-grid'>
 					<div class='pickup-opt' data-tier='rush' tabindex='0' role='button' aria-pressed='false'>
 						<div class='pickup-head'>Rush</div>
@@ -160,15 +175,14 @@ require_once 'includes/header.inc.php';
 						</div>
 					</div>
 				</div>
-				<div id='pickupGuard' class='mt-2' style='display:none'></div>
-				<div id='pickupWarning' class='mt-2' style='display:none'></div>
 				<input type='hidden' name='pickupTier' id='pickupTier' value='standard'>
 			</td>
 		</tr>
-		<tr id='rushOrderRow' style='display:none; background-color:#f8d7da;'>
-			<td class='text-end'>Rush Order Fee</td>
-			<td id='rushOrderCost'></td>
-			<td class='text-center'><span style='color:#b02a37; font-weight:bold;'>APPLIED</span></td>
+		<tr id='pickupNotesRow' style='display:none;'>
+			<td>
+				<div id='pickupGuard' style='display:none'></div>
+				<div id='pickupWarning' style='display:none'></div>
+			</td>
 		</tr>
 		</tbody>
 	</table>
@@ -398,6 +412,8 @@ require_once 'includes/header.inc.php';
 			}
 			showMessage('');
 			renderPaperTypes(r.paperTypes);
+			FINISHES = r.finishOptions || [];
+			renderFinishOptionsForSelectedPaper();
 			$id('posterTubeCost').textContent = '$' + r.posterTubeCost;
 			$id('rushOrderCost').textContent = '$' + r.rushOrderCost;
 			$id('optionsSection').style.display = 'block';
@@ -409,6 +425,48 @@ require_once 'includes/header.inc.php';
 		}
 	}
 
+	var FINISHES = [];
+	var finishLastChecked = null;
+	function renderFinishOptionsForSelectedPaper() {
+		var paper = document.querySelector("input[name='paperTypesId']:checked");
+		renderFinishOptions(paper ? parseInt(paper.value, 10) : null);
+	}
+	// Show available non-None finishes whose stored paper-type map includes the
+	// paper the customer picked. If none apply, the whole section stays hidden so
+	// the screen looks as it did before finishes were offered. A finish is optional:
+	// clicking the selected one clears it (back to None).
+	function renderFinishOptions(paperId) {
+		var body = $id('finishOptionsBody'), header = $id('finishHeader');
+		if (!body || !header) { return; }
+		var prev = document.querySelector("input[name='finishOptionsId']:checked");
+		var prevVal = prev ? prev.value : null;
+		body.innerHTML = '';
+		finishLastChecked = null;
+		var matches = (FINISHES || []).filter(function (f) {
+			return !f.isNone && f.paperTypeIds && f.paperTypeIds.indexOf(paperId) !== -1;
+		});
+		if (!matches.length) { header.style.display = 'none'; body.style.display = 'none'; return; }
+		matches.forEach(function (f) {
+			var tr = document.createElement('tr');
+			tr.innerHTML = "<td class='align-middle'></td><td class='align-middle'></td><td></td><td class='text-center align-middle'></td>";
+			tr.children[0].textContent = f.name;
+			tr.children[1].textContent = '$' + f.cost;
+			var radio = document.createElement('input');
+			radio.type = 'radio';
+			radio.name = 'finishOptionsId';
+			radio.value = f.id;
+			radio.style.cssText = 'margin:0;vertical-align:middle;width:1.1rem;height:1.1rem;cursor:pointer;';
+			if (prevVal !== null && String(f.id) === String(prevVal)) { radio.checked = true; finishLastChecked = radio; }
+			radio.addEventListener('click', function () {
+				if (finishLastChecked === this) { this.checked = false; finishLastChecked = null; }
+				else { finishLastChecked = this; }
+			});
+			tr.children[3].appendChild(radio);
+			body.appendChild(tr);
+		});
+		header.style.display = '';
+		body.style.display = '';
+	}
 	function renderPaperTypes(list) {
 		var body = $id('paperTypesBody');
 		body.innerHTML = '';
@@ -427,6 +485,7 @@ require_once 'includes/header.inc.php';
 			radio.name = 'paperTypesId';
 			radio.value = p.id;
 			radio.checked = p.isDefault;
+			radio.addEventListener('change', renderFinishOptionsForSelectedPaper);
 			tr.children[3].appendChild(radio);
 			body.appendChild(tr);
 		});
@@ -465,13 +524,19 @@ require_once 'includes/header.inc.php';
 		if (sd.getMonth() === ed.getMonth()) { return sd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '\u2013' + ed.getDate(); }
 		return nsShort(r.s) + '\u2013' + nsShort(r.e);
 	}
+	function syncNotesRow() {
+		var g = $id('pickupGuard'), w = $id('pickupWarning'), row = $id('pickupNotesRow');
+		if (!row) { return; }
+		var show = (g && g.style.display !== 'none' && g.innerHTML !== '') || (w && w.style.display !== 'none' && w.innerHTML !== '');
+		row.style.display = show ? 'table-row' : 'none';
+	}
 	function renderPickupWarning(tier) {
 		var box = $id('pickupWarning');
 		if (!box) { return; }
 		// Rush and Standard are both pushed out by a closure in their turnaround;
 		// show the affected dates for whichever tier is selected.
 		var affected = (tier === 'rush') ? rushAffected : (tier === 'standard') ? standardAffected : [];
-		if (!affected.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+		if (!affected.length) { box.style.display = 'none'; box.innerHTML = ''; syncNotesRow(); return; }
 		var days = affected.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
 		var ranges = [];
 		days.forEach(function (d) {
@@ -483,6 +548,7 @@ require_once 'includes/header.inc.php';
 		box.innerHTML = "<div class='alert alert-warning mb-0'>Attention: The IGB poster service will not be available " + parts.join(', ') +
 			". Rush and Standard order printing will be delayed. Displayed pickup times reflect this delay.</div>";
 		box.style.display = '';
+		syncNotesRow();
 	}
 
 	function selectTier(tier) {
@@ -521,20 +587,16 @@ require_once 'includes/header.inc.php';
 
 	// ---- live no-service guard: notice a closure added after page load ----
 	var nsTimer = null;
-	function nsResolvedDate() {
-		if (pickupTier === 'rush') { return (CAL && CAL.rush) ? CAL.rush.date : null; }
-		if (pickupTier === 'standard') { return (CAL && CAL.standard) ? CAL.standard.date : null; }
-		if (pickupTier === 'scheduled') { return $id('pickupDate').value || null; }
-		return null;
-	}
 	function nsShowGuard(msg) {
 		var g = $id('pickupGuard'); if (!g) { return; }
 		if (msg) { g.innerHTML = "<div class='alert alert-danger mb-0'>" + msg + "</div>"; g.style.display = ''; }
 		else { g.innerHTML = ''; g.style.display = 'none'; }
+		syncNotesRow();
 	}
-	// Only a scheduled pick can land on a newly-closed day; rush/standard always
-	// resolve to a valid business day (the server skips closures).
 	function nsSig() { return Object.keys(holidaySet).sort().join(','); }
+	// Next is enabled only once a tier is chosen and that choice is still valid.
+	// The only tier that can land on a closed day is a scheduled pick; rush and
+	// standard always resolve to an open business day (the server skips closures).
 	function nsEvaluate() {
 		var schedDate = (pickupTier === 'scheduled') ? ($id('pickupDate').value || null) : null;
 		var closed = !!(schedDate && holidaySet[schedDate]);
@@ -677,6 +739,8 @@ require_once 'includes/header.inc.php';
 		var fd = new FormData();
 		fd.append('dimensionsConfirmed', '1');
 		fd.append('paperTypesId', paper.value);
+		var finishSel = document.querySelector("input[name='finishOptionsId']:checked");
+		if (finishSel) { fd.append('finishOptionsId', finishSel.value); }
 		fd.append('posterTube', $id('posterTube').checked ? '1' : '0');
 		fd.append('pickupTier', pickupTier);
 		fd.append('pickupDate', $id('pickupDate').value);   // used only when tier is scheduled
@@ -722,6 +786,11 @@ require_once 'includes/header.inc.php';
 
 		var paper = document.querySelector("input[name='paperTypesId'][value='" + PREFILL.paperTypesId + "']");
 		if (paper) { paper.checked = true; }
+		renderFinishOptionsForSelectedPaper();
+		if (PREFILL.finishOptionsId) {
+			var pf = document.querySelector("input[name='finishOptionsId'][value='" + PREFILL.finishOptionsId + "']");
+			if (pf) { pf.checked = true; finishLastChecked = pf; }
+		}
 
 		$id('posterTube').checked = PREFILL.posterTube == 1;
 		['name', 'email', 'additional_emails', 'activityCode', 'comments', 'pi', 'event'].forEach(function (k) {

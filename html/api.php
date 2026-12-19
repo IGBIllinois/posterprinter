@@ -16,7 +16,7 @@
 require_once 'includes/main.inc.php';
 
 // Same session the page flow uses, so staged data is shared.
-$session = new \u005cIGBIllinois\u005csession(settings::get_session_name());
+$session = new \IGBIllinois\session(settings::get_session_name());
 
 header('Content-Type: application/json; charset=UTF-8');
 
@@ -103,16 +103,16 @@ function extract_pptx_dimensions(string $path): ?array
     // .pptx is a zip; slide size lives in ppt/presentation.xml as
     // <p:sldSz cx=".." cy=".."/> in EMUs (914400 EMU = 1 inch).
     // Only the slide canvas counts - off-slide content never prints.
-    $zip = new \u005cZipArchive();
+    $zip = new \ZipArchive();
     if ($zip->open($path) !== true) {
         return null;
     }
     $xml = $zip->getFromName('ppt/presentation.xml');
     $zip->close();
-    if (!$xml || !preg_match('/<p:sldSz\u005cb[^>]*>/', $xml, $tag)) {
+    if (!$xml || !preg_match('/<p:sldSz\b[^>]*>/', $xml, $tag)) {
         return null;
     }
-    if (!preg_match('/\u005cbcx="(\u005cd+)"/', $tag[0], $cx) || !preg_match('/\u005cbcy="(\u005cd+)"/', $tag[0], $cy)) {
+    if (!preg_match('/\bcx="(\d+)"/', $tag[0], $cx) || !preg_match('/\bcy="(\d+)"/', $tag[0], $cy)) {
         return null;
     }
     $w = (int) round((int) $cx[1] / 914400);
@@ -126,7 +126,7 @@ function extract_dimensions(string $path, string $ext): ?array
         return extract_pptx_dimensions($path);
     }
     try {
-        $img = new \u005cImagick();
+        $img = new \Imagick();
         if ($ext === 'pdf') {
             $img->setResolution(72, 72);
             $img->pingImage($path . '[0]'); // first page only
@@ -138,7 +138,7 @@ function extract_dimensions(string $path, string $ext): ?array
             $units = $img->getImageUnits();
             $rx = (float) $res['x'];
             $ry = (float) $res['y'];
-            if ($units === \u005cImagick::RESOLUTION_PIXELSPERCENTIMETER) {
+            if ($units === \Imagick::RESOLUTION_PIXELSPERCENTIMETER) {
                 $rx *= 2.54;
                 $ry *= 2.54;
             }
@@ -155,7 +155,7 @@ function extract_dimensions(string $path, string $ext): ?array
         $w = (int) round($w);
         $h = (int) round($h);
         return ($w > 0 && $h > 0) ? ['width' => $w, 'height' => $h] : null;
-    } catch (\u005cException $e) {
+    } catch (\Exception $e) {
         error_log('poster dimension extraction: ' . $e->getMessage());
         return null; // fall back to manual entry rather than blocking the order
     }
@@ -164,12 +164,12 @@ function extract_dimensions(string $path, string $ext): ?array
 // ---------------------------------------------------------------
 // Business-hours rush calculation (server-side source of truth)
 // ---------------------------------------------------------------
-function is_business_day(\u005cDateTimeImmutable $d): bool
+function is_business_day(\DateTimeImmutable $d): bool
 {
     return (int) $d->format('N') <= 5 && !in_array($d->format('Y-m-d'), no_service::dates(), true);
 }
 
-function add_business_hours(\u005cDateTimeImmutable $start, float $hours): \u005cDateTimeImmutable
+function add_business_hours(\DateTimeImmutable $start, float $hours): \DateTimeImmutable
 {
     $d = $start;
     $minutesNeeded = $hours * 60;
@@ -200,7 +200,7 @@ function add_business_hours(\u005cDateTimeImmutable $start, float $hours): \u005
 
 // Round a time up to the next whole hour (a time already on the hour is left
 // as-is). This makes the clock start at the next business hour after submission.
-function ceil_to_next_hour(\u005cDateTimeImmutable $d): \u005cDateTimeImmutable
+function ceil_to_next_hour(\DateTimeImmutable $d): \DateTimeImmutable
 {
     if ($d->format('i:s') === '00:00') {
         return $d;
@@ -210,36 +210,36 @@ function ceil_to_next_hour(\u005cDateTimeImmutable $d): \u005cDateTimeImmutable
 
 // Ready-by datetime for a turnaround of $hours business hours, measured from
 // the next whole business hour after now. Lands on a whole hour in 8AM-4PM.
-function ready_after_hours(float $hours): \u005cDateTimeImmutable
+function ready_after_hours(float $hours): \DateTimeImmutable
 {
-    return add_business_hours(ceil_to_next_hour(new \u005cDateTimeImmutable('now')), $hours);
+    return add_business_hours(ceil_to_next_hour(new \DateTimeImmutable('now')), $hours);
 }
 
-function rush_ready(): \u005cDateTimeImmutable
+function rush_ready(): \DateTimeImmutable
 {
     return ready_after_hours(RUSH_BUSINESS_HOURS);
 }
 
-function standard_ready(): \u005cDateTimeImmutable
+function standard_ready(): \DateTimeImmutable
 {
     return ready_after_hours(STANDARD_BUSINESS_HOURS);
 }
 
 // Human-readable ready-by, e.g. "9:00 AM on Mon, Dec 15".
-function ready_text(\u005cDateTimeImmutable $d): string
+function ready_text(\DateTimeImmutable $d): string
 {
     return $d->format('g:i A') . ' on ' . $d->format('D, M j');
 }
 
 // No-service days (with type) from today through a ready date - i.e. closures
 // that push a turnaround later. Used to warn about a delayed Rush or Standard order.
-function no_service_in_window(\u005cDateTimeImmutable $readyDate): array
+function no_service_in_window(\DateTimeImmutable $readyDate): array
 {
-    $today = new \u005cDateTimeImmutable('today');
+    $today = new \DateTimeImmutable('today');
     $end   = $readyDate->setTime(0, 0);
     $out   = [];
     foreach (no_service::type_map() as $date => $type) {   // one (top) type per day
-        $d = \u005cDateTimeImmutable::createFromFormat('Y-m-d', $date);
+        $d = \DateTimeImmutable::createFromFormat('Y-m-d', $date);
         if ($d === false) { continue; }
         $d = $d->setTime(0, 0);
         if ($d >= $today && $d <= $end) {
@@ -256,7 +256,7 @@ function valid_tier(string $tier): bool
 
 // The earliest day a scheduled pickup can be chosen: the day after the
 // standard-ready day (rolled forward to the next business day).
-function scheduled_min_date(): \u005cDateTimeImmutable
+function scheduled_min_date(): \DateTimeImmutable
 {
     $d = standard_ready()->modify('+1 day')->setTime(0, 0);
     while (!is_business_day($d)) {
@@ -269,12 +269,12 @@ function scheduled_min_date(): \u005cDateTimeImmutable
 // scheduled minimum and within the booking window. Returns null if valid.
 function scheduled_date_error(string $pickupDate): ?string
 {
-    $d = \u005cDateTimeImmutable::createFromFormat('Y-m-d', $pickupDate);
+    $d = \DateTimeImmutable::createFromFormat('Y-m-d', $pickupDate);
     if (!$d || $d->format('Y-m-d') !== $pickupDate) {
         return 'Please select a valid pickup date.';
     }
     $d        = $d->setTime(0, 0);
-    $lastDate = (new \u005cDateTimeImmutable('today'))->modify('+' . CALENDAR_DAYS_AHEAD . ' days')->setTime(0, 0);
+    $lastDate = (new \DateTimeImmutable('today'))->modify('+' . CALENDAR_DAYS_AHEAD . ' days')->setTime(0, 0);
     if ($d < scheduled_min_date()) {
         return 'A scheduled pickup must be later than the standard pickup date. '
              . 'Choose Rush or Standard for an earlier pickup.';
@@ -298,7 +298,7 @@ function resolve_pickup(string $tier, string $scheduledDate = ''): array
         return ['date' => $r->format('Y-m-d'), 'ready' => $r, 'rush' => true];
     }
     if ($tier === 'scheduled') {
-        $r = (new \u005cDateTimeImmutable($scheduledDate))->setTime(BUSINESS_START_HOUR, 0);
+        $r = (new \DateTimeImmutable($scheduledDate))->setTime(BUSINESS_START_HOUR, 0);
         return ['date' => $r->format('Y-m-d'), 'ready' => $r, 'rush' => false];
     }
     $r = standard_ready();
@@ -333,7 +333,7 @@ function build_order_comments(string $pi, string $event, string $pickupDate, str
         $lines[] = '';
         $lines[] = $userComments;
     }
-    return implode("\u005cn", $lines);
+    return implode("\n", $lines);
 }
 
 // ---------------------------------------------------------------
@@ -378,7 +378,7 @@ case 'upload':
     // Defense in depth: reject a file whose actual bytes sniff as a script or
     // executable even though the extension passed. A real poster never does.
     if (class_exists('finfo')) {
-        $mime = (new \u005cfinfo(FILEINFO_MIME_TYPE))->file(poster::get_tmp_path() . '/' . $tmpName);
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file(poster::get_tmp_path() . '/' . $tmpName);
         $blocked = ['text/x-php', 'application/x-php', 'application/x-httpd-php', 'text/html',
                     'text/x-shellscript', 'application/x-executable', 'application/x-sharedlib',
                     'application/x-dosexec'];
@@ -483,7 +483,7 @@ case 'calendar':
         'standard'     => ['date' => $std->format('Y-m-d'),  'text' => ready_text($std),
                            'affected' => no_service_in_window($std)],
         'scheduledMin' => scheduled_min_date()->format('Y-m-d'),
-        'lastDate'     => (new \u005cDateTimeImmutable('today'))->modify('+' . CALENDAR_DAYS_AHEAD . ' days')->format('Y-m-d'),
+        'lastDate'     => (new \DateTimeImmutable('today'))->modify('+' . CALENDAR_DAYS_AHEAD . ' days')->format('Y-m-d'),
         'holidays'     => no_service::dates(),
         'holidayTypes' => no_service::type_map(),
         'rushCost'     => rush_order::getRushOrderCost($db),
@@ -537,7 +537,7 @@ case 'submit':
     // pasted line breaks) to one space. Comments keep their line breaks.
     foreach (['name', 'email', 'additional_emails', 'pi', 'event', 'activityCode'] as $field) {
         if (isset($_POST[$field]) && is_string($_POST[$field])) {
-            $_POST[$field] = preg_replace('/\u005cs+/u', ' ', $_POST[$field]);
+            $_POST[$field] = preg_replace('/\s+/u', ' ', $_POST[$field]);
         }
     }
 
@@ -545,10 +545,10 @@ case 'submit':
     // each line is trimmed, and any run of blank lines becomes a single
     // blank line. One blank line between paragraphs is kept on purpose.
     if (isset($_POST['comments']) && is_string($_POST['comments'])) {
-        $c = str_replace(["\u005cr\u005cn", "\u005cr"], "\u005cn", $_POST['comments']);
-        $c = preg_replace('/[ \u005ct]+/u', ' ', $c);
-        $c = implode("\u005cn", array_map('trim', explode("\u005cn", $c)));
-        $c = preg_replace('/\u005cn{3,}/', "\u005cn\u005cn", $c);
+        $c = str_replace(["\r\n", "\r"], "\n", $_POST['comments']);
+        $c = preg_replace('/[ \t]+/u', ' ', $c);
+        $c = implode("\n", array_map('trim', explode("\n", $c)));
+        $c = preg_replace('/\n{3,}/', "\n\n", $c);
         $_POST['comments'] = trim($c);
     }
 
@@ -588,7 +588,7 @@ case 'submit':
 
     $cfop = ($_POST['cfop1'] ?? '') . '-' . ($_POST['cfop2'] ?? '') . '-'
           . ($_POST['cfop3'] ?? '') . '-' . ($_POST['cfop4'] ?? '');
-    if (!\u005cIGBIllinois\u005ccfop::verify_format($cfop, $_POST['activityCode'] ?? '')) {
+    if (!\IGBIllinois\cfop::verify_format($cfop, $_POST['activityCode'] ?? '')) {
         $errors[] = 'Please enter a valid CFOP';
     }
 
