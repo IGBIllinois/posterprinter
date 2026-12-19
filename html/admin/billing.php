@@ -31,9 +31,9 @@ else {
 		$is_cancelled = ($order["orders_status"] == 'Cancel');
 		$orders_html .= $is_cancelled ? "<tr class='table-secondary text-muted'>" : "<tr>";
 		$orders_html .= "<td><a href='order.php?order_id=" . (int) $order["orders_id"] . "&from=billing&month=" . (int) $month . "&year=" . (int) $year . "'>" . (int) $order["orders_id"] . "</a></td>";
-		$orders_html .= "<td>" . $order["orders_email"] . "</td>";
+		$orders_html .= "<td>" . htmlspecialchars($order["orders_email"], ENT_QUOTES) . "</td>";
 		$orders_html .= "<td>$" . $order["orders_totalCost"] . "</td>";
-		$orders_html .= "<td><a href='download.php?orderId=" . $order["orders_id"] . "'>" . $order["orders_fileName"] . "</a></td>";
+		$orders_html .= "<td><a href='download.php?orderId=" . (int) $order["orders_id"] . "'>" . htmlspecialchars($order["orders_fileName"], ENT_QUOTES) . "</a></td>";
 		$orders_html .= $is_cancelled
 			? "<td><em>Cancelled (not billed)</em></td>"
 			: "<td>" . htmlspecialchars($order["orders_status"], ENT_QUOTES) . "</td>";

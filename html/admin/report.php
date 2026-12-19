@@ -21,6 +21,10 @@ elseif (isset($_POST['create_boa_report'])) {
 
 
 }
+else {
+	http_response_code(400);
+	exit('No report type specified.');
+}
 
 switch ($type) {
 	case 'csv':

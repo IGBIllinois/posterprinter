@@ -147,7 +147,8 @@ class order {
 			$sql .= ",orders_timeFinished=:time_finished ";
 			$parameters[':time_finished'] = $time_finished;
 		}
-		$sql .= "WHERE orders_id='" . $this->get_order_id() . "' LIMIT 1";
+		$sql .= "WHERE orders_id=:id LIMIT 1";
+		$parameters[':id'] = (int) $this->get_order_id();
 		$result = $this->db->non_select_query($sql,$parameters);
 		if ($result) {
 			if ($status == self::STATUS['COMPLETED']) {
