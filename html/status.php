@@ -43,7 +43,7 @@ require_once 'includes/header.inc.php';
 <div class='alert alert-success'>
 	<strong>Thank you for your order.</strong>
 	<?php if ($isRush) { ?>
-	This is a <strong>rush order</strong> and will be completed within <strong><?php echo $e(settings::get_rush_order_timeframe()); ?> business hours</strong>.
+	This is a <strong>rush order</strong> and will be completed within <strong>1 business day</strong>.
 	<?php } else { ?>
 	Your order will be completed within <strong><?php echo $e(settings::get_order_timeframe()); ?> business hours</strong>.
 	<?php } ?>
