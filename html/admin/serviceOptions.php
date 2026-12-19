@@ -35,9 +35,11 @@ function svc_cell($label, $display, $full) {
 		. "' data-full='" . htmlspecialchars($full, ENT_QUOTES) . "'>" . $display . "</td>";
 }
 
-// Active paper types, used for the rows below and for the laminate-compatibility
-// list shown per finish option.
+// Active paper types, used for the rows below and (by id) for the per-finish
+// paper-types list the admin set in the finish_papertypes map.
 $paperTypes = functions::getPaperTypes($db);
+$papersById = array();
+foreach ($paperTypes as $pt) { $papersById[(int) $pt['id']] = $pt['name']; }
 
 $paperTypes_html = "";
 foreach ($paperTypes as $paperType) {
@@ -56,9 +58,8 @@ foreach ($paperTypes as $paperType) {
 	$paperTypes_html .= "</tr>";
 }
 
-// Finish Options. The "Paper Types" column lists the paper types a finish can be
-// applied to: all active ones, minus those that reject lamination when the finish
-// is a laminate finish.
+// Finish Options. The "Paper Types" column lists the paper types the admin set
+// for that finish (finish_papertypes map); with none set it defaults to all active.
 $finishOptions = functions::getFinishOptions($db);
 $finishOptions_html = "";
 foreach ($finishOptions as $fo) {
@@ -68,11 +69,12 @@ foreach ($finishOptions as $fo) {
 	$maxW  = $fo['maxWidth'] . '"';
 	$maxL  = $fo['maxLength'] . '"';
 	$isDef = ($fo['finishOptions_default'] == 1);
-	$isLam = rules::finish_is_laminate($id);
+	$sel = finish_papertypes::get($id);
 	$applicable = array();
-	foreach ($paperTypes as $pt) {
-		if ($isLam && rules::paper_rejects_laminate((int) $pt['id'])) { continue; }
-		$applicable[] = $pt['name'];
+	if ($sel === null) {
+		foreach ($paperTypes as $pt) { $applicable[] = $pt['name']; }
+	} else {
+		foreach ($sel as $pid) { if (isset($papersById[(int) $pid])) { $applicable[] = $papersById[(int) $pid]; } }
 	}
 	$paperList = count($applicable) ? implode(', ', $applicable) : 'None';
 	$finishOptions_html .= "<tr>";
