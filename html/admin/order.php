@@ -1,391 +1,806 @@
 <?php
+//////////////////////////////////////////////////////
+//
+//  Poster Printer - order.php
+//  Single order form. Replaces step1.php + step2.php.
+//
+//  Flow: upload file -> dimensions detected server-side
+//  (PDF/JPG/PNG/TIFF via Imagick, PPTX via slide size) ->
+//  user checks the confirm box -> paper/finish options load
+//  -> submit -> review.php
+//
+//  Dimensions are NEVER user-editable. Files whose
+//  dimensions cannot be read are rejected at upload.
+//
+//  If a staged order exists in the session (user clicked
+//  "Previous Page" on review.php), the form is prefilled.
+//
+//////////////////////////////////////////////////////
+
 require_once 'includes/main.inc.php';
 require_once 'includes/session.inc.php';
 
-
-if ((isset($_GET['order_id'])) && is_numeric($_GET['order_id'])) {
-	$order_id = $_GET['order_id'];
-
-	$order = new order($db,$order_id);
-}
-else {
-	exit;
-}
-// Where to go after an order is closed (Completed/Cancel): back to the page
-// the admin came from. Only known pages are allowed (no open redirect).
-$from = $_GET['from'] ?? '';
-if ($from === 'billing') {
-	$return_url = 'billing.php?month=' . (int) ($_GET['month'] ?? date('m')) . '&year=' . (int) ($_GET['year'] ?? date('Y'));
-	$self_query = 'order_id=' . (int) $order_id . '&from=billing&month=' . (int) ($_GET['month'] ?? date('m')) . '&year=' . (int) ($_GET['year'] ?? date('Y'));
-} else {
-	$return_url = 'index.php';
-	$self_query = 'order_id=' . (int) $order_id;
+if (isset($_POST['cancel'])) {
+    $up = $session->get_var('poster_upload');
+    if (!empty($up['tmpName'])) {
+        @unlink(poster::get_tmp_path() . '/' . basename($up['tmpName']));
+    }
+    $session->destroy_session();
+    header('Location: index.php');
+    exit;
 }
 
-if (isset($_POST['addComment'])) {
-	csrf_check($session);
-	$comment_text = trim((string) ($_POST['comment_text'] ?? ''));
-	if ($comment_text !== '') {
-		$order->add_comment($comment_text, $session->get_var('username'));
-		$log->send_log("Order " . (int) $order_id . " comment added by " . $session->get_var('username'));
-	}
-	header("Location: " . $_SERVER['PHP_SELF'] . "?" . $self_query);
-	exit;
+$session_id = htmlspecialchars($_GET['session'] ?? '', ENT_QUOTES);
+
+// Prefill support: returning from review.php with a staged order.
+$staged  = $session->get_var('poster_order');
+$upload  = $session->get_var('poster_upload');
+$prefill = 'null';
+if ($staged && $upload && !empty($upload['width'])) {
+    $prefill = json_encode([
+        'fileName'          => $upload['origName'],
+        'width'             => $upload['width'],   // pre-rotation, as detected
+        'length'            => $upload['height'],
+        'paperTypesId'      => $staged['paperTypesId'],
+        'finishOptionsId'   => $staged['finishOptionsId'],
+        'posterTube'        => $staged['posterTube'],
+        'pickupDate'        => $staged['pickupDate'],
+        'pickupTier'        => $staged['pickupTier'] ?? 'standard',
+        'name'              => $staged['name'],
+        'email'             => $staged['email'],
+        'additional_emails' => $staged['additional_emails'],
+        'activityCode'      => $staged['activityCode'],
+        'comments'          => $staged['userComments'] ?? '',
+        'pi'                => $staged['pi'] ?? '',
+        'event'             => $staged['event'] ?? '',
+        'cfop'              => explode('-', $staged['cfop']),
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: 'null';
 }
-
-if (isset($_POST['changeStatus'])) {
-	csrf_check($session);
-	
-	//updates the order to the new status. A comment is optional and only
-	//recorded when the Comments box in the dialog was used.
-	$old_status = $order->get_status();
-	$status_comment = isset($_POST['status_comment']) ? $_POST['status_comment'] : '';
-	$result = $order->set_status($_POST['status'], $session->get_var('username'), $status_comment);
-	$log->send_log("Order " . (int) $order_id . " status changed from '" . $old_status . "' to '" . $_POST['status']
-		. "' by " . $session->get_var('username'));
-	
-	$message = "<div class='alert alert-success' role='alert'>" . $result['MESSAGE'] . "</div>";
-	//if status is set to "Complete", then it will email the user saying to come pick up the poster
-	if ($_POST['status'] == order::STATUS['COMPLETED']) {
-					
-		// A mail failure must not hide the status change (already saved).
-		try {
-			$order->mailUserOrderComplete();
-		} catch (\Throwable $mailError) {
-			error_log('poster admin/order.php: COMPLETED email failed for order ' . $order_id . ': ' . $mailError->getMessage());
-			$log->send_log("Order " . (int) $order_id . ": 'poster completed' email failed: " . $mailError->getMessage(), \IGBIllinois\log::ERROR);
-		}
-		header("Location: " . $return_url);
-		exit;
-	}
-	//else if status is set to "Cancel"
-	elseif ($_POST['status'] == order::STATUS['CANCEL']) { header("Location: " . $return_url); exit; }
-	
-}
-//get last day of previous month
-$startDate = date('Y/m',strtotime('-1 month')) . "/01";
-$previous_date = strtotime('-1 second', strtotime($startDate));
-
-if (strtotime($order->get_time_created()) < $previous_date) {
-	$status_html = htmlspecialchars($order->get_status(), ENT_QUOTES);
-	$status_dialog_html = "";
-	$edit_order_html = "";
-}
-else {
-	// Status shows as plain text with a Change button on the right.
-	// The button opens a small dialog listing the statuses; picking one and
-	// saving posts the same 'status' + 'changeStatus' fields as before.
-	$current_status = $order->get_status();
-	$status_html  = "<div class='d-flex align-items-center justify-content-between'>";
-	$status_html .= "<span>" . htmlspecialchars($current_status, ENT_QUOTES) . "</span>";
-	$status_html .= "<button type='button' class='btn btn-primary btn-sm header-btn' onclick=\"document.getElementById('statusDialog').showModal()\">Change</button>";
-	$status_html .= "</div>";
-
-	$status_dialog_html  = "<dialog id='statusDialog' class='border rounded shadow p-0' style='width: 540px; max-width: 95vw; font-size: 1.25rem;'>";
-	$status_dialog_html .= "<form class='p-4' action='" . htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES) . "?" . htmlspecialchars($self_query, ENT_QUOTES) . "' method='post'>";
-	$status_dialog_html .= csrf_field($session);
-	$status_dialog_html .= "<h5 class='mb-4'>Change status of order #" . (int) $order_id . "</h5>";
-	foreach (order::get_all_statuses() as $possible_status) {
-		$safe   = htmlspecialchars($possible_status, ENT_QUOTES);
-		$id     = 'status_' . preg_replace('/[^a-z0-9]/i', '', $possible_status);
-		$status_dialog_html .= "<div class='form-check mb-2'>";
-		$status_dialog_html .= "<input class='form-check-input' type='radio' name='status' id='" . $id . "' value='" . $safe . "'"
-		                     . ($possible_status == $current_status ? " checked" : "") . ">";
-		$status_dialog_html .= "<label class='form-check-label' for='" . $id . "'>" . $safe . "</label>";
-		$status_dialog_html .= "</div>";
-	}
-	// Optional comment tied to this status change. The checkbox sits below the
-	// status bubbles (same .form-check styling) and reveals a text field.
-	$status_dialog_html .= "<div class='form-check mb-2 mt-3'>";
-	$status_dialog_html .= "<input class='form-check-input' type='checkbox' id='statusCommentChk' "
-		. "onchange=\"var w=document.getElementById('statusCommentWrap'); w.style.display=this.checked?'':'none'; if(!this.checked){document.getElementById('statusCommentText').value='';}\">";
-	$status_dialog_html .= "<label class='form-check-label' for='statusCommentChk'>Comments</label>";
-	$status_dialog_html .= "</div>";
-	$status_dialog_html .= "<div id='statusCommentWrap' class='mb-2' style='display:none'>";
-	$status_dialog_html .= "<textarea class='form-control' id='statusCommentText' name='status_comment' rows='3' maxlength='500' placeholder='Optional comment for this status change'></textarea>";
-	$status_dialog_html .= "</div>";
-	// Cancel and Save: equal width, with open space between them.
-	$status_dialog_html .= "<div class='d-flex justify-content-around mt-4'>";
-	$status_dialog_html .= "<button type='button' class='btn btn-secondary' style='width: 38%;' onclick=\"this.closest('dialog').close()\">Cancel</button>";
-	$status_dialog_html .= "<input type='submit' class='btn btn-primary' style='width: 38%;' name='changeStatus' value='Save'>";
-	$status_dialog_html .= "</div></form></dialog>";
-
-	// Small button that sits in the table header (right side).
-	$edit_order_html = "<a class='btn btn-primary btn-sm header-btn' href='editOrder.php?order_id=" . (int) $order->get_order_id() . "'>Edit Order</a>";
-}
-
-$file_link = "<a href='download.php?orderId=" . $order->get_order_id() . "'>" . $order->get_filename() . "</a>";
 
 require_once 'includes/header.inc.php';
-
 ?>
-<div class='split-layout'>
-<div class='split-details'>
-<?php
-// PI, Event and Requested pickup are stored as labeled lines at the top of
-// the comments (no DB columns yet). Pull each out into its own row so staff
-// always see them, even with the comments collapsed. Display only; the
-// stored comments are not changed. Older orders without these lines show blank.
-$labeled = ['PI' => '', 'Event' => '', 'Requested pickup' => '', 'Pickup type' => '', 'Ready by' => ''];
-foreach (array_keys($labeled) as $label) {
-	if (preg_match('/^' . preg_quote($label, '/') . ': (.+)$/m', (string) $order->get_comments(), $m)) {
-		$labeled[$label] = trim($m[1]);
-	}
-}
-$h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
-$is_rush = ($order->get_rush_order_name() === 'Yes');
-?>
-<table class='table table-bordered table-sm detail-table order-sections'>
-<thead>
-<tr class='section-head'><th colspan='2'>
-	<div class='d-flex align-items-center justify-content-between'>
-		<span>Order #<?php echo (int) $order->get_order_id(); ?></span>
-		<?php echo $edit_order_html; ?>
-	</div>
-</th></tr>
-</thead>
-
-<tbody>
-<tr class='status-row'><td class='text-end'>Status</td><td><?php echo $status_html; ?></td></tr>
-</tbody>
-
-<tbody>
-<tr class='section-head'><th colspan='2'>Customer &amp; Billing</th></tr>
-<tr><td class='text-end'>Full Name</td><td><?php echo $h($order->get_name()); ?></td></tr>
-<tr><td class='text-end'>Email</td><td><?php echo $h($order->get_email()); ?></td></tr>
-<tr><td class='text-end'>Additional Emails</td><td><?php echo $h($order->get_cc_emails()); ?></td></tr>
-<tr><td class='text-end'>PI</td><td><?php echo $h($labeled['PI']); ?></td></tr>
-<tr><td class='text-end'>CFOP</td><td><?php echo $h($order->get_cfop()); ?></td></tr>
-<tr><td class='text-end'>Activity Code</td><td><?php echo $h($order->get_activity_code()); ?></td></tr>
-<tr><td class='text-end'>Total Cost</td><td>$<?php echo $h($order->get_total_cost()); ?></td></tr>
-</tbody>
-
-<tbody>
-<tr class='section-head'><th colspan='2'>Poster &amp; Print</th></tr>
-<tr<?php echo $is_rush ? " class='rush-row'" : ""; ?>><td class='text-end'>Rush Order</td><td><?php echo $is_rush ? "<strong>Yes</strong>" : $h($order->get_rush_order_name()); ?></td></tr>
-<tr><td class='text-end'>File</td><td><?php echo $file_link; ?></td></tr>
-<tr><td class='text-end'>File Size</td><td><?php echo $h($order->get_filesize()); ?>MB</td></tr>
-<tr><td class='text-end'>Size</td><td><?php echo $h($order->get_width()); ?>'' &times; <?php echo $h($order->get_length()); ?>'' <span class='text-muted'>(width &times; length)</span></td></tr>
-<tr><td class='text-end'>Paper Type</td><td><?php echo $h($order->get_paper_type_name()); ?></td></tr>
-<tr><td class='text-end'>Finish Option</td><td><?php echo $h($order->get_finish_option_name()); ?></td></tr>
-<tr><td class='text-end'>Poster Tube</td><td><?php echo $h($order->get_poster_tube_name()); ?></td></tr>
-</tbody>
-
-<tbody>
-<tr class='section-head'><th colspan='2'>Dates &amp; Details</th></tr>
-<tr><td class='text-end'>Submitted</td><td><?php echo $h(functions::pretty_datetime($order->get_time_created(), true)); ?></td></tr>
-<tr><td class='text-end'>Status Updated</td><td><?php echo $h(functions::pretty_datetime($order->get_status_updated(), true)); ?></td></tr>
-<tr><td class='text-end'>Requested Pickup</td><td><?php echo $h(functions::pretty_datetime($labeled['Requested pickup'], false)); if ($labeled['Pickup type'] !== '') { echo " <span class='text-muted'>(" . $h($labeled['Pickup type']) . ")</span>"; } ?></td></tr>
-<tr><td class='text-end'>Ready By</td><td><?php echo $h($labeled['Ready by']); ?></td></tr>
-<tr><td class='text-end'>Event</td><td><?php echo $h($labeled['Event']); ?></td></tr>
-<?php
-// The customer's own comments: everything except the PI / Event /
-// Requested pickup lines, which already have their own rows above.
-$customer_comments = trim(preg_replace('/^(PI|Event|Requested pickup|Pickup type|Ready by): .*$\R?/m', '', (string) $order->get_comments()));
-?>
-<tr><td class='text-end'>Comments</td><td><?php if ($customer_comments !== '') {
-	// Preview: first 20 characters, then "...". Click to expand the full text.
-	$flat    = trim(preg_replace('/\s+/u', ' ', $customer_comments));
-	$preview = function_exists('mb_substr') ? mb_substr($flat, 0, 20) : substr($flat, 0, 20);
-	$full    = nl2br(wordwrap(htmlspecialchars($customer_comments, ENT_QUOTES), 80, "\n", true));
-?>
-	<div class='comment-toggle'>
-		<button type='button' class='toggle-box' aria-expanded='false' aria-label='Show full comments'>&#9656;</button>
-		<span class='comment-preview'><?php echo htmlspecialchars($preview, ENT_QUOTES); ?>...</span>
-		<span class='comment-full' hidden><?php echo $full; ?></span>
-	</div>
-<?php } ?></td></tr>
-</tbody>
-
-<tbody>
-<tr class='section-head'><th colspan='2'>
-	<div class='d-flex align-items-center justify-content-between'>
-		<span><button type='button' class='cu-collapse' id='cuCollapse' aria-expanded='false' title='Show all updates'>&#9656;</button> Comments &amp; Updates</span>
-		<button type='button' class='btn btn-primary btn-sm header-btn' id='cuAddBtn'>Add comment</button>
-	</div>
-</th></tr>
-<tr id='cuBodyRow'><td colspan='2'>
-<?php
-$cu_entries = array_reverse($order->get_status_log()); // newest first
-?>
-	<div class='cu-wrap'>
-		<form method='post' action='<?php echo $h($_SERVER['PHP_SELF']) . '?' . $h($self_query); ?>' id='cuAddForm' class='cu-add' style='display:none'>
-			<?php echo csrf_field($session); ?>
-			<input type='hidden' name='addComment' value='1'>
-			<textarea class='form-control mb-2' name='comment_text' rows='3' maxlength='500' placeholder='Add a comment' required></textarea>
-			<button type='submit' class='btn btn-primary btn-sm'>Save comment</button>
-			<button type='button' class='btn btn-secondary btn-sm' id='cuCancelBtn'>Cancel</button>
-		</form>
-		<div class='cu-list cu-collapsed' id='cuList'>
-<?php
-$cu_count = 0;
-foreach ($cu_entries as $e) {
-	$when = $h(functions::pretty_datetime($e['t'] ?? '', true));
-	$who  = $h($e['u'] ?? '');
-	$kind = $e['k'] ?? 'note';
-	echo "<div class='cu-entry'>";
-	if ($kind === 'status') {
-		echo "<div class='cu-meta'>" . $when . ($who !== '' ? " &middot; " . $who : "")
-			. " &mdash; status <span class='cu-badge'>" . $h($e['f'] ?? '') . " &rarr; " . $h($e['s'] ?? '') . "</span></div>";
-	} else {
-		echo "<div class='cu-meta'>" . $when . ($who !== '' ? " &middot; " . $who : "") . " &mdash; comment</div>";
-	}
-	if (isset($e['c']) && $e['c'] !== '') {
-		echo "<div class='cu-text'>" . nl2br($h($e['c'])) . "</div>";
-	}
-	echo "</div>";
-	$cu_count++;
-}
-// Baseline: the order's submission is the first status-updated point.
-echo "<div class='cu-entry'><div class='cu-meta'>" . $h(functions::pretty_datetime($order->get_time_created(), true)) . " &mdash; order submitted</div></div>";
-$cu_total = $cu_count + 1;
-?>
-		</div>
-<?php if ($cu_total > 1) { ?>
-		<div class='mt-2'><button type='button' id='cuToggle' class='btn btn-outline-secondary btn-sm'>Show <?php echo ($cu_total - 1); ?> more</button></div>
-<?php } ?>
-	</div>
-</td></tr>
-</tbody>
-</table>
+<form action='' method='post' id='posterInfo' enctype='multipart/form-data'>
+<fieldset id='poster_field'>
+<div class='row'>
+	<table class='table table-bordered table-sm'>
+		<thead>
+		<tr><th colspan='2'>Poster File</th></tr>
+		</thead>
+		<tr>
+			<td class='text-end' style='vertical-align:middle; width:25%;'>File</td>
+			<td>
+				<!-- The native file input is hidden; the Browse button opens it. -->
+				<input class='d-none' type='file' name='posterFile' id='posterFile'>
+				<div class='d-flex align-items-center justify-content-between'>
+					<span id='currentFile' class='text-muted'>No file selected</span>
+					<button type='button' class='btn btn-outline-secondary btn-sm' id='browseFile'>Browse...</button>
+				</div>
+				<div class='progress mt-2' style='height: 24px; display:none;' id='uploadProgressWrap'>
+					<div id='uploadProgress' class='progress-bar progress-bar-striped progress-bar-animated'
+						role='progressbar' aria-valuenow='0' aria-valuemin='0' aria-valuemax='100'></div>
+				</div>
+			</td>
+		</tr>
+		<tr id='dimensionsRow' style='display:none;'>
+			<td class='text-end' style='vertical-align:middle;'>Dimensions</td>
+			<td>
+				<div class='row align-items-end'>
+					<div class='col-md-3'>
+						<label for='width' class='form-label'>Width (in)</label>
+						<input type='text' class='form-control' id='width' readonly style='background-color:#f0f0f0;'>
+					</div>
+					<div class='col-md-3'>
+						<label for='length' class='form-label'>Length (in)</label>
+						<input type='text' class='form-control' id='length' readonly style='background-color:#f0f0f0;'>
+					</div>
+					<div class='col-md-6'>
+						<span id='dimensionStatus' class='fst-italic' style='color:#666;'></span>
+					</div>
+				</div>
+				<div class='mt-2'>
+					<input type='checkbox' id='dimensionsConfirmed' value='1' style='margin: 0 0.4rem 0 0; vertical-align: middle; width: 1.1rem; height: 1.1rem; cursor: pointer;'>
+					<label for='dimensionsConfirmed' style='cursor: pointer; vertical-align: middle;'>
+						<strong>I confirm these dimensions are correct for my poster.</strong>
+					</label>
+				</div>
+			</td>
+		</tr>
+	</table>
 </div>
-<div class='split-preview'>
-<?php if (file_exists($order->get_thumbnail())) {
-	// Thumbnail beside the details on wide screens; stacks below on narrow ones.
-	// Clicking opens the full-size image in an in-page viewer (closes on a
-	// click outside the image or Esc). The link still works for middle-click
-	// / open in new tab.
-	$fullsize_url = "image.php?order_id=" . (int) $order->get_order_id() . "&size=full";
-	echo "<a href='" . $fullsize_url . "' onclick=\"event.preventDefault(); document.getElementById('imageDialog').showModal();\">";
-	$panel_src = file_exists($order->get_fullsize()) ? $fullsize_url : 'image.php?order_id=' . (int) $order->get_order_id() . '&size=thumb';
-	echo "<img class='preview-image border rounded' src='" . $panel_src . "' alt='Poster preview'></a>";
-	echo "<div class='form-text'>Click to view full size</div>";
-	echo "<dialog id='imageDialog' class='p-0 border-0 bg-transparent' style='max-width: 95vw; max-height: 95vh;'>";
-	echo "<img src='" . $fullsize_url . "' alt='Full size poster' style='display:block; max-width: 95vw; max-height: 95vh; object-fit: contain;'>";
-	echo "</dialog>";
-} else {
-	echo "<div class='text-muted'>No preview available</div>";
-}
-?>
+
+<div id='optionsSection' style='display:none;'>
+<div class='row'>
+	<table class='table table-bordered table-sm table-hover'>
+		<thead>
+		<tr><th colspan='4'>Paper Types</th></tr>
+		<tr><th class='text-end'>$ / inch</th><th>Paper Type</th><th>Max Width</th><th></th></tr>
+		</thead>
+		<tbody id='paperTypesBody'></tbody>
+		<tbody id='finishHeader' style='display:none;'>
+		<tr><th colspan='4' class='table-light'>Finish Options</th></tr>
+		</tbody>
+		<tbody id='finishOptionsBody' style='display:none;'></tbody>
+		<tbody>
+		<tr><th colspan='4' class='table-light'>Other Options</th></tr>
+		<tr>
+			<td class='align-middle' style='width: 9rem;'>Poster Tube</td>
+			<td class='align-middle' id='posterTubeCost'></td>
+			<td></td>
+			<td class='text-center align-middle' style='width: 8rem;'><input type='checkbox' id='posterTube' name='posterTube' value='1'
+				style='margin: 0; vertical-align: middle; width: 1.1rem; height: 1.1rem; cursor: pointer;'></td>
+		</tr>
+		<tr id='rushOrderRow' style='display:none;'>
+			<td class='align-middle'>Rush Order</td>
+			<td class='align-middle' id='rushOrderCost'></td>
+			<td></td>
+			<td class='text-center align-middle'><input type='checkbox' checked disabled
+				style='margin: 0; vertical-align: middle; width: 1.1rem; height: 1.1rem;'></td>
+		</tr>
+		</tbody>
+	</table>
+</div>
+<div class='row'>
+	<table class='table table-bordered table-sm'>
+		<thead>
+		<tr><th>Pick-up</th></tr>
+		<tr><td><em>Choose a pickup option. Pickup hours are Mon&ndash;Fri, 8am&ndash;4:30pm, excluding weekends and holidays.</em></td></tr>
+		</thead>
+		<tbody>
+		<tr>
+			<td class='align-middle'>
+				<div class='pickup-grid'>
+					<div class='pickup-opt' data-tier='rush' tabindex='0' role='button' aria-pressed='false'>
+						<div class='pickup-head'>Rush</div>
+						<div class='pickup-body'>
+							<div class='pickup-ready' id='rushReady'>&mdash;</div>
+							<div class='pickup-sub pickup-fee'>Rush fee applies</div>
+						</div>
+					</div>
+					<div class='pickup-opt' data-tier='standard' tabindex='0' role='button' aria-pressed='false'>
+						<div class='pickup-head'>Standard</div>
+						<div class='pickup-body'>
+							<div class='pickup-ready' id='standardReady'>&mdash;</div>
+							<div class='pickup-sub'>No rush fee</div>
+						</div>
+					</div>
+					<div class='pickup-opt' data-tier='scheduled' tabindex='0' role='button' aria-pressed='false'>
+						<div class='pickup-head'>Scheduled</div>
+						<div class='pickup-body'>
+							<div class='pickup-date-box'>
+								<input type='text' class='form-control form-control-sm' id='pickupDate' name='pickupDate'
+									readonly placeholder='Pick a day' autocomplete='off'>
+								<span class='pickup-cal-icon' aria-hidden='true'>&#128197;</span>
+							</div>
+							<div class='pickup-ready' id='scheduledReady'></div>
+						</div>
+					</div>
+				</div>
+				<input type='hidden' name='pickupTier' id='pickupTier' value='standard'>
+			</td>
+		</tr>
+		<tr id='pickupNotesRow' style='display:none;'>
+			<td>
+				<div id='pickupGuard' style='display:none'></div>
+				<div id='pickupWarning' style='display:none'></div>
+			</td>
+		</tr>
+		</tbody>
+	</table>
 </div>
 </div>
-<?php echo $status_dialog_html; ?>
-<script>
-document.querySelectorAll('.comment-toggle').forEach(function (t) {
-	var box = t.querySelector('.toggle-box'), preview = t.querySelector('.comment-preview'), full = t.querySelector('.comment-full');
-	function toggle() {
-		var opening = full.hidden;
-		full.hidden = !opening;
-		preview.hidden = opening;
-		box.textContent = opening ? '\u25BE' : '\u25B8';
-		box.setAttribute('aria-expanded', opening ? 'true' : 'false');
-	}
-	box.addEventListener('click', toggle);
-	preview.addEventListener('click', toggle);
-});
-</script>
+
+<div class='row'>
+	<table class='table table-bordered table-sm'>
+		<thead>
+		<tr><th colspan='2'>Required Information</th></tr>
+		<tr><td colspan='2'><em>Please fill in the following information.</em></td></tr>
+		</thead>
+		<tr>
+			<td class='text-end' style='vertical-align:middle; width:25%;'>Full Name</td>
+			<td><input class='form-control' type='text' name='name' id='name' maxlength='50'></td>
+		</tr>
+		<tr>
+			<td class='text-end' style='vertical-align:middle;'>Email</td>
+			<td><input class='form-control' type='text' name='email' id='email' maxlength='30'></td>
+		</tr>
+		<tr>
+			<td class='text-end' style='vertical-align:middle;'>Additional Emails</td>
+			<td><input class='form-control' type='text' name='additional_emails' id='additional_emails' maxlength='255'></td>
+		</tr>
+		<tr>
+			<td class='text-end' style='vertical-align:middle;'>CFOP Number</td>
+			<td>
+				<div class='row'>
+				<div class='col-md-2'><input type='text' name='cfop1' id='cfop1' maxlength='1' class='form-control cfop'></div> -
+				<div class='col-md-3'><input type='text' name='cfop2' id='cfop2' maxlength='6' class='form-control cfop'></div> -
+				<div class='col-md-3'><input type='text' name='cfop3' id='cfop3' maxlength='6' class='form-control cfop'></div> -
+				<div class='col-md-3'><input type='text' name='cfop4' id='cfop4' maxlength='6' class='form-control cfop'></div>
+				</div>
+			</td>
+		</tr>
+		<tr>
+			<td class='text-end' style='vertical-align:middle;'>Activity Code (optional)</td>
+			<td><div class='row'><div class='col-md-3'><input type='text' class='form-control' name='activityCode' id='activityCode' maxlength='6'></div></div></td>
+		</tr>
+		<tr>
+			<td class='text-end' style='vertical-align:middle;'>PI (optional)</td>
+			<td><input class='form-control' type='text' name='pi' id='pi' maxlength='100'></td>
+		</tr>
+		<tr>
+			<td class='text-end' style='vertical-align:middle;'>Event (optional)</td>
+			<td><input class='form-control' type='text' name='event' id='event' maxlength='100' placeholder='Conference or event this poster is for'></td>
+		</tr>
+		<tr>
+			<td class='text-end'>Comments</td>
+			<td><textarea class='form-control' id='comments' name='comments' rows='3' maxlength='300'></textarea>
+			<div class='form-text text-end'><span id='commentsCount'>0</span> / 300</div></td>
+		</tr>
+	</table>
+</div>
+<p></p>
+<div class='row'>
+	<div class='mx-auto btn-toolbar'>
+		<button class='btn btn-warning' type='submit' name='cancel' id='cancel' formnovalidate>Cancel Order</button>&nbsp;
+		<button class='btn btn-primary' type='button' id='submitOrder'>Next</button>
+	</div>
+</div>
+</fieldset>
+</form>
+<p class='text-center text-muted mt-3'>Have questions? Reach out to <a href='mailto:help@igb.illinois.edu'>help@igb.illinois.edu</a></p>
+<div id='message'></div>
 <style>
-	/* Two-panel layout: order details | poster preview.
-	   Each panel gets half the width (flex: 1 1 0). The details panel has a
-	   minimum width; if the space can't fit both minimums, the preview wraps
-	   below the details instead of squeezing them. */
-	.split-layout { display: flex; flex-wrap: wrap; gap: 2rem; align-items: flex-start; }
-	.split-details { flex: 1 1 0; min-width: min(420px, 100%); }
-	.split-preview { flex: 1 1 0; min-width: min(300px, 100%); text-align: center; position: sticky; top: 80px; }
-	.split-preview img.preview-thumb { max-width: 100%; max-height: 80vh; width: auto; display: inline-block; }
-	/* Details tables: fixed layout so long unbroken text (e.g. a pasted URL
-	   or "qqqq...") wraps inside its cell instead of widening the table. */
-	.detail-table { table-layout: fixed; width: 100%; }
-	.detail-table td { overflow-wrap: anywhere; word-break: break-word; }
-	.detail-table td:first-child { width: 9.5rem; }
-	dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
-	/* Sections: a shaded heading row per group and a heavier line between groups. */
-	.order-sections tbody + tbody { border-top: 3px solid #adb5bd; }
-	.order-sections tr.section-head th { background: #e9ecef; font-size: 0.85rem;
-		text-transform: uppercase; letter-spacing: 0.04em; color: #495057; padding-top: 0.4rem; }
-	.order-sections tr.status-row td { background: #f8f9fa; font-weight: 500; }
-	/* Header/status buttons: same size, normal (not uppercase) text. */
-	.header-btn { width: 6.5rem; text-transform: none; letter-spacing: normal; font-size: 0.875rem; }
-	.order-sections tr.rush-row td { background: #f8d7da; }
-	/* Comments: a small boxed arrow plus a 20-character preview. Clicking the
-	   arrow (or the preview) swaps the preview for the full text in place;
-	   the arrow stays put so it can be clicked again to collapse. */
-	.comment-toggle { display: flex; align-items: flex-start; gap: 0.4rem; }
-	.comment-toggle .toggle-box { flex: none; border: 1px solid #adb5bd; border-radius: 3px; background: #f8f9fa;
-		font-size: 0.7rem; line-height: 1; padding: 3px 5px; margin-top: 0.25rem; cursor: pointer; color: #212529; }
-	.comment-toggle .toggle-box:hover { background: #e9ecef; }
-	.comment-toggle .comment-preview { cursor: pointer; }
-	/* Preview image: use the large rendering and let it fill its panel. */
-	.split-preview img.preview-image { width: 100%; height: auto; max-height: 85vh; object-fit: contain; display: block; }
-	/* Comments & Updates log: newest first, each entry in a soft card. */
-	.cu-wrap { font-size: 0.95rem; }
-	.cu-add { margin-bottom: 0.75rem; }
-	.cu-list { display: flex; flex-direction: column; gap: 0.5rem; }
-	.cu-entry { padding: 0.4rem 0.6rem; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 0.4rem; }
-	.cu-meta { font-size: 0.8rem; color: #6c757d; }
-	.cu-badge { display: inline-block; font-size: 0.78rem; padding: 0.05rem 0.4rem; border-radius: 0.3rem; background: #e7f1ff; color: #0a58ca; }
-	.cu-text { margin-top: 0.2rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-	.cu-collapse { border: none; background: transparent; font-size: 0.9rem; line-height: 1; cursor: pointer; color: #495057; padding: 0 0.15rem 0 0; }
-	.cu-text.cu-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-	.cu-entry.cu-long { background: #e7f1ff; border-color: #cfe2ff; }
-	#cuList.cu-collapsed .cu-entry:not(:first-child) { display: none; }
-
+	/* Pickup grid: three selectable columns (Rush / Standard / Scheduled). */
+	.pickup-grid { display: flex; gap: 0.75rem; }
+	.pickup-opt { flex: 1 1 0; border: 1px solid #ced4da; border-radius: 0.5rem; overflow: hidden;
+		cursor: pointer; background: #fff; transition: border-color .12s, box-shadow .12s; }
+	.pickup-opt:hover { border-color: #86b7fe; }
+	.pickup-opt:focus { outline: none; box-shadow: 0 0 0 0.2rem rgba(13,110,253,.25); }
+	.pickup-opt.selected { border-color: #0d6efd; box-shadow: 0 0 0 1px #0d6efd inset; background: #f1f6ff; }
+	/* Only one tier is active; dim the others so the choice is unambiguous. */
+	.pickup-opt:not(.selected) { opacity: 0.5; }
+	.pickup-opt:not(.selected):hover { opacity: 1; }
+	.pickup-head { text-align: center; font-weight: 600; padding: 0.4rem; background: #f1f3f5; border-bottom: 1px solid #e9ecef; }
+	.pickup-opt.selected .pickup-head { background: #0d6efd; color: #fff; border-bottom-color: #0d6efd; }
+	.pickup-body { padding: 0.6rem; text-align: center; min-height: 4.5rem; display: flex; flex-direction: column;
+		align-items: center; justify-content: center; gap: 0.3rem; }
+	.pickup-ready { font-size: 0.9rem; }
+	/* jQuery UI marks unselectable days ui-state-disabled (opacity .35), which
+	   washes the red out to near-invisible; override it so closures read clearly. */
+	.ui-datepicker td.no-service-day { opacity: 1 !important; }
+	.ui-datepicker td.no-service-day span, .ui-datepicker td.no-service-day a { background:#f8d7da !important; color:#842029 !important; border:1px solid #f1aeb5 !important; opacity:1 !important; cursor:help; }
+	.pickup-sub { font-size: 0.78rem; color: #6c757d; }
+	.pickup-sub.pickup-fee { color: #b02a37; }
+	/* Calendar box with a right-aligned icon inside. */
+	.pickup-date-box { position: relative; width: 9.5rem; }
+	.pickup-date-box input { padding-right: 1.9rem; background: #fff; cursor: pointer; text-align: center; }
+	.pickup-cal-icon { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
+	@media (max-width: 575px) { .pickup-grid { flex-direction: column; } }
 </style>
-<script>
-// Close any dialog when clicking outside its content (on the dimmed backdrop).
-document.querySelectorAll('dialog').forEach(function (d) {
-	d.addEventListener('click', function (e) { if (e.target === d) { d.close(); } });
-});
+<?php require_once 'includes/footer.inc.php'; ?>
+
+<script type="application/javascript">
 (function () {
-	var btn = document.getElementById('cuAddBtn'), form = document.getElementById('cuAddForm'),
-	    cancel = document.getElementById('cuCancelBtn'),
-	    collapse = document.getElementById('cuCollapse'), toggle = document.getElementById('cuToggle'),
-	    list = document.getElementById('cuList');
-	if (btn && form) {
-		btn.addEventListener('click', function () { form.style.display = ''; });
-		if (cancel) { cancel.addEventListener('click', function () { form.style.display = 'none'; }); }
-	}
-	// The list shows only the newest entry by default; the header caret and the
-	// "Show N more / Show less" button expand it to the full history.
-	var moreLabel = toggle ? toggle.textContent : '';
-	function setExpanded(expanded) {
-		if (!list) { return; }
-		list.classList.toggle('cu-collapsed', !expanded);
-		if (collapse) { collapse.setAttribute('aria-expanded', expanded ? 'true' : 'false'); collapse.innerHTML = expanded ? '\u25BE' : '\u25B8'; }
-		if (toggle) { toggle.textContent = expanded ? 'Show less' : moreLabel; }
-		if (expanded) { processClamp(); }
-	}
-	if (collapse && list) {
-		collapse.addEventListener('click', function () { setExpanded(list.classList.contains('cu-collapsed')); });
-	}
-	if (toggle && list) {
-		toggle.addEventListener('click', function () { setExpanded(list.classList.contains('cu-collapsed')); });
-	}
-	// Long comments: clamp to 2 lines (auto "..."), highlight the entry while
-	// collapsed, click the text to expand/collapse. Hidden rows are processed
-	// once revealed.
-	function processClamp() {
-		Array.prototype.forEach.call(document.querySelectorAll('#cuList .cu-text'), function (el) {
-			if (el.getAttribute('data-cuproc') || el.offsetParent === null) { return; }
-			el.setAttribute('data-cuproc', '1');
-			el.classList.add('cu-clamp');
-			if (el.scrollHeight - el.clientHeight > 2) {
-				var entry = el.closest('.cu-entry');
-				entry.classList.add('cu-long');
-				el.style.cursor = 'pointer';
-				el.title = 'Click to expand';
-				el.addEventListener('click', function () {
-					var clamped = el.classList.toggle('cu-clamp');
-					entry.classList.toggle('cu-long', clamped);
+	'use strict';
+
+	var SESSION_ID = '<?php echo $session_id; ?>';
+	var DIMENSIONS_DETECTED_TEXT = 'Dimensions detected automatically. To change them, edit your file and browse for it again.';
+	var PREFILL = <?php echo $prefill; ?>;
+
+	// ---- tiny helpers -------------------------------------------------
+	var $id = function (i) { return document.getElementById(i); };
+	var showMessage = function (html) {
+		$id('message').innerHTML = html;
+		if (html) $id('message').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	};
+	var alertBox = function (text, cls) {
+		return "<div class='alert alert-" + (cls || 'danger') + "'>" + text + "</div>";
+	};
+
+	// One function talks to the server. Progress callback used for uploads.
+	function api(action, formData, onProgress) {
+		return new Promise(function (resolve, reject) {
+			var xhr = new XMLHttpRequest();
+			xhr.open('POST', 'api.php');
+			xhr.responseType = 'json';
+			if (onProgress) {
+				xhr.upload.addEventListener('progress', function (e) {
+					if (e.lengthComputable) onProgress(Math.round(e.loaded * 100 / e.total));
 				});
-			} else {
-				el.classList.remove('cu-clamp');
 			}
+			xhr.onload = function () {
+				if (xhr.response && typeof xhr.response === 'object') {
+					resolve(xhr.response);
+				} else {
+					reject(new Error('Server returned an invalid response (HTTP ' + xhr.status + ').'));
+				}
+			};
+			xhr.onerror = function () { reject(new Error('Network error - please try again.')); };
+			formData.append('action', action);
+			formData.append('session', SESSION_ID);
+			xhr.send(formData);
 		});
 	}
-	processClamp();
+
+	// Live character count under Comments.
+	function updateCommentsCount() { $id('commentsCount').textContent = $id('comments').value.length; }
+	$id('comments').addEventListener('input', updateCommentsCount);
+
+	// ---- state --------------------------------------------------------
+	var fileUploaded = false;
+	var optionsLoadedFor = '';
+
+	function setUploadedFileUI(fileName) {
+		$id('currentFile').textContent = fileName;
+		$id('currentFile').classList.remove('text-muted');
+	}
+	function clearUploadedFileUI() {
+		$id('currentFile').textContent = 'No file selected';
+		$id('currentFile').classList.add('text-muted');
+	}
+
+	// Browse opens the hidden file input; choosing again replaces the file.
+	$id('browseFile').addEventListener('click', function () {
+		$id('posterFile').click();
+	});
+
+	// ---- file upload + dimension detection -----------------------------
+	$id('posterFile').addEventListener('change', async function () {
+		fileUploaded = false;
+		optionsLoadedFor = '';
+		$id('dimensionsRow').style.display = 'none';
+		$id('optionsSection').style.display = 'none';
+		$id('dimensionsConfirmed').checked = false;
+		showMessage('');
+
+		var input = $id('posterFile');
+		if (!input.files || input.files.length === 0) return;
+
+		var wrap = $id('uploadProgressWrap');
+		var bar = $id('uploadProgress');
+		wrap.style.display = 'flex';
+		bar.style.width = '0%';
+		bar.textContent = 'Uploading: 0%';
+
+		var fd = new FormData();
+		fd.append('posterFile', input.files[0], input.files[0].name);
+
+		try {
+			var r = await api('upload', fd, function (pct) {
+				bar.style.width = pct + '%';
+				bar.setAttribute('aria-valuenow', pct);
+				bar.textContent = 'Uploading: ' + pct + '%';
+			});
+			wrap.style.display = 'none';
+			if (!r.success) {
+				input.value = '';
+				clearUploadedFileUI();
+				showMessage(r.message);
+				return;
+			}
+			fileUploaded = true;
+			setUploadedFileUI(input.files[0].name);
+			$id('dimensionsRow').style.display = 'table-row';
+			$id('width').value = r.width;
+			$id('length').value = r.height;
+			$id('dimensionStatus').textContent = DIMENSIONS_DETECTED_TEXT;
+			loadOptions();
+		} catch (err) {
+			wrap.style.display = 'none';
+			input.value = '';
+			clearUploadedFileUI();
+			showMessage(alertBox(err.message));
+		}
+	});
+
+	// ---- options load (dimensions come only from detection) -------------
+	async function loadOptions() {
+		var w = parseFloat($id('width').value);
+		var l = parseFloat($id('length').value);
+		if (!fileUploaded || !(w > 0) || !(l > 0)) return false;
+		var key = w + 'x' + l;
+		if (key === optionsLoadedFor) return true;
+		try {
+			var fd = new FormData();
+			fd.append('width', w);
+			fd.append('length', l);
+			var r = await api('options', fd);
+			if (!r.success) {
+				$id('optionsSection').style.display = 'none';
+				optionsLoadedFor = '';
+				showMessage(r.message);
+				return false;
+			}
+			showMessage('');
+			renderPaperTypes(r.paperTypes);
+			FINISHES = r.finishOptions || [];
+			renderFinishOptionsForSelectedPaper();
+			$id('posterTubeCost').textContent = '$' + r.posterTubeCost;
+			$id('rushOrderCost').textContent = '$' + r.rushOrderCost;
+			$id('optionsSection').style.display = 'block';
+			optionsLoadedFor = key;
+			return true;
+		} catch (err) {
+			showMessage(alertBox(err.message));
+			return false;
+		}
+	}
+
+	var FINISHES = [];
+	var finishLastChecked = null;
+	function renderFinishOptionsForSelectedPaper() {
+		var paper = document.querySelector("input[name='paperTypesId']:checked");
+		renderFinishOptions(paper ? parseInt(paper.value, 10) : null);
+	}
+	// Show available non-None finishes whose stored paper-type map includes the
+	// paper the customer picked. If none apply, the whole section stays hidden so
+	// the screen looks as it did before finishes were offered. A finish is optional:
+	// clicking the selected one clears it (back to None).
+	function renderFinishOptions(paperId) {
+		var body = $id('finishOptionsBody'), header = $id('finishHeader');
+		if (!body || !header) { return; }
+		var prev = document.querySelector("input[name='finishOptionsId']:checked");
+		var prevVal = prev ? prev.value : null;
+		body.innerHTML = '';
+		finishLastChecked = null;
+		var matches = (FINISHES || []).filter(function (f) {
+			return !f.isNone && f.paperTypeIds && f.paperTypeIds.indexOf(paperId) !== -1;
+		});
+		if (!matches.length) { header.style.display = 'none'; body.style.display = 'none'; return; }
+		matches.forEach(function (f) {
+			var tr = document.createElement('tr');
+			tr.innerHTML = "<td class='align-middle'></td><td class='align-middle'></td><td></td><td class='text-center align-middle'></td>";
+			tr.children[0].textContent = f.name;
+			tr.children[1].textContent = '$' + f.cost;
+			var radio = document.createElement('input');
+			radio.type = 'radio';
+			radio.name = 'finishOptionsId';
+			radio.value = f.id;
+			radio.style.cssText = 'margin:0;vertical-align:middle;width:1.1rem;height:1.1rem;cursor:pointer;';
+			if (prevVal !== null && String(f.id) === String(prevVal)) { radio.checked = true; finishLastChecked = radio; }
+			radio.addEventListener('click', function () {
+				if (finishLastChecked === this) { this.checked = false; finishLastChecked = null; }
+				else { finishLastChecked = this; }
+			});
+			tr.children[3].appendChild(radio);
+			body.appendChild(tr);
+		});
+		header.style.display = '';
+		body.style.display = '';
+	}
+	function renderPaperTypes(list) {
+		var body = $id('paperTypesBody');
+		body.innerHTML = '';
+		list.forEach(function (p) {
+			var tr = document.createElement('tr');
+			tr.innerHTML =
+				"<td class='text-end' style='width:15%'></td>" +
+				"<td></td>" +
+				"<td style='width:15%'></td>" +
+				"<td style='width:10%'></td>";
+			tr.children[0].textContent = '$' + p.cost;
+			tr.children[1].textContent = p.name;
+			tr.children[2].textContent = (p.maxWidth != null ? p.maxWidth + "''" : '');
+			var radio = document.createElement('input');
+			radio.type = 'radio';
+			radio.name = 'paperTypesId';
+			radio.value = p.id;
+			radio.checked = p.isDefault;
+			radio.addEventListener('change', renderFinishOptionsForSelectedPaper);
+			tr.children[3].appendChild(radio);
+			body.appendChild(tr);
+		});
+	}
+
+	// ---- pickup: Rush / Standard / Scheduled (server computes the dates) --
+	// api.php action=calendar returns the computed Rush and Standard ready
+	// times, the earliest schedulable day, the booking window, and holidays.
+	// No tier is pre-selected - the user must choose. Scheduled opens a datepicker limited to
+	// business days after the Standard day. Rush is the only tier with a fee.
+	// The server recomputes and revalidates at submit, so a page left open
+	// cannot submit a stale date or price.
+	var holidaySet = {};            // 'YYYY-MM-DD' => true
+	var holidayTypes = {};          // 'YYYY-MM-DD' => 'Holiday' | 'Maintenance' | 'No Service'
+	var standardAffected = [];      // no-service days that delay a Standard order
+	var rushAffected = [];          // no-service days that delay a Rush order
+	var nsAckedSig = null;          // signature of the no-service days the user last chose against
+	var nsStaleNotice = '';         // set when the schedule changed under the user and they must re-pick
+	var pickupTier = '';            // nothing selected until the user deliberately picks
+
+	// 'YYYY-MM-DD' -> 'Mon, Dec 15'
+	function prettyDate(iso) {
+		var p = iso.split('-');
+		var d = new Date(+p[0], +p[1] - 1, +p[2]);
+		return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+	}
+
+	// Pickup delay notice: when a closure falls inside the Rush or Standard
+	// turnaround, warn that the order is delayed, collapsing the affected days
+	// into compact date ranges for the message.
+	function nsNextDay(iso) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + 1); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+	function nsShort(iso) { return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+	function nsRangeLabel(r) {
+		if (r.s === r.e) { return nsShort(r.s); }
+		var sd = new Date(r.s + 'T00:00:00'), ed = new Date(r.e + 'T00:00:00');
+		if (sd.getMonth() === ed.getMonth()) { return sd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '\u005cu2013' + ed.getDate(); }
+		return nsShort(r.s) + '\u005cu2013' + nsShort(r.e);
+	}
+	function syncNotesRow() {
+		var g = $id('pickupGuard'), w = $id('pickupWarning'), row = $id('pickupNotesRow');
+		if (!row) { return; }
+		var show = (g && g.style.display !== 'none' && g.innerHTML !== '') || (w && w.style.display !== 'none' && w.innerHTML !== '');
+		row.style.display = show ? 'table-row' : 'none';
+	}
+	function renderPickupWarning(tier) {
+		var box = $id('pickupWarning');
+		if (!box) { return; }
+		// Rush and Standard are both pushed out by a closure in their turnaround;
+		// show the affected dates for whichever tier is selected.
+		var affected = (tier === 'rush') ? rushAffected : (tier === 'standard') ? standardAffected : [];
+		if (!affected.length) { box.style.display = 'none'; box.innerHTML = ''; syncNotesRow(); return; }
+		var days = affected.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+		var ranges = [];
+		days.forEach(function (d) {
+			var last = ranges[ranges.length - 1];
+			if (last && nsNextDay(last.e) === d.date) { last.e = d.date; }
+			else { ranges.push({ s: d.date, e: d.date }); }
+		});
+		var parts = ranges.map(function (r) { return nsRangeLabel(r); });
+		box.innerHTML = "<div class='alert alert-warning mb-0'>Attention: The IGB poster service will not be available " + parts.join(', ') +
+			". Rush and Standard order printing will be delayed. Displayed pickup times reflect this delay.</div>";
+		box.style.display = '';
+		syncNotesRow();
+	}
+
+	function selectTier(tier) {
+		pickupTier = tier;
+		$id('pickupTier').value = tier;
+		document.querySelectorAll('.pickup-opt').forEach(function (el) {
+			var on = el.dataset.tier === tier;
+			el.classList.toggle('selected', on);
+			el.setAttribute('aria-pressed', on ? 'true' : 'false');
+		});
+		$id('rushOrderRow').style.display = (tier === 'rush') ? 'table-row' : 'none';
+		renderPickupWarning(tier);
+		if (tier) { nsStaleNotice = ''; }
+		if (tier && tier !== 'scheduled') { reselectActive = false; }
+		nsEvaluate();
+	}
+
+	var CAL = null;
+	var reselectActive = /[?&]reselect=1/.test(location.search);
+	async function loadCalendar() {
+		var r = await api('calendar', new FormData());
+		if (!r.success) throw new Error('Could not load pickup dates.');
+		CAL = r;
+		holidaySet = {};
+		(r.holidays || []).forEach(function (h) { holidaySet[h] = true; });
+		holidayTypes = r.holidayTypes || {};
+		standardAffected = (r.standard && r.standard.affected) || [];
+		rushAffected = (r.rush && r.rush.affected) || [];
+		$id('rushReady').textContent = r.rush.text;
+		$id('standardReady').textContent = r.standard.text;
+		$('#pickupDate').datepicker('option', 'minDate', $.datepicker.parseDate('yy-mm-dd', r.scheduledMin));
+		$('#pickupDate').datepicker('option', 'maxDate', $.datepicker.parseDate('yy-mm-dd', r.lastDate));
+		try { $('#pickupDate').datepicker('refresh'); } catch (e) {}
+		return r;
+	}
+
+	// ---- live no-service guard: notice a closure added after page load ----
+	var nsTimer = null;
+	function nsShowGuard(msg) {
+		var g = $id('pickupGuard'); if (!g) { return; }
+		if (msg) { g.innerHTML = "<div class='alert alert-danger mb-0'>" + msg + "</div>"; g.style.display = ''; }
+		else { g.innerHTML = ''; g.style.display = 'none'; }
+		syncNotesRow();
+	}
+	function nsSig() { return Object.keys(holidaySet).sort().join(','); }
+	// Next is enabled only once a tier is chosen and that choice is still valid.
+	// The only tier that can land on a closed day is a scheduled pick; rush and
+	// standard always resolve to an open business day (the server skips closures).
+	function nsEvaluate() {
+		var schedDate = (pickupTier === 'scheduled') ? ($id('pickupDate').value || null) : null;
+		var closed = !!(schedDate && holidaySet[schedDate]);
+		$id('submitOrder').disabled = !pickupTier || closed || reselectActive;
+		if (reselectActive) { nsShowGuard('The selected days are no longer available; please select a new Pickup day for your order.'); }
+		else if (closed) { nsShowGuard('That pickup day is no longer available \u005cu2014 please pick a new day.'); }
+		else if (nsStaleNotice) { nsShowGuard(nsStaleNotice); }
+		else { nsShowGuard(''); }
+		return closed;
+	}
+	async function nsRevalidate() {
+		try { await loadCalendar(); } catch (e) { return; }
+		renderPickupWarning(pickupTier);
+		nsEvaluate();
+	}
+	// Re-check closures; if they changed since the user last chose, deselect the
+	// pickup option and make them pick again against the fresh schedule. Returns
+	// true when it deselected (the caller should stop).
+	async function nsGuardCurrent() {
+		var before = nsAckedSig;
+		await nsRevalidate();
+		var now = nsSig();
+		if (before !== null && now !== before) {
+			nsAckedSig = now;
+			nsStaleNotice = 'The available pickup dates changed \u005cu2014 please choose a pickup option again.';
+			selectTier('');
+			return true;
+		}
+		nsAckedSig = now;
+		return false;
+	}
+	function nsStartTimer() { if (!nsTimer) { nsTimer = setInterval(nsRevalidate, 60000); } }
+
+	$('#pickupDate').datepicker({
+		dateFormat: 'yy-mm-dd',
+		beforeShowDay: function (date) {
+			var iso = $.datepicker.formatDate('yy-mm-dd', date);
+			if (holidaySet[iso]) {
+				var ty = holidayTypes[iso] || 'No Service';
+				return [false, 'no-service-day', (ty === 'No Service') ? 'No service' : 'No service due to ' + ty];
+			}
+			var dow = date.getDay();
+			if (dow === 0 || dow === 6) { return [false, '', 'Closed']; }
+			return [true, '', ''];
+		},
+		onSelect: function (iso) {
+			selectTier('scheduled');
+			$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(iso);
+			showMessage('');
+			nsRevalidate().then(function () {
+				if (holidaySet[iso]) {
+					$id('pickupDate').value = '';
+					try { $('#pickupDate').datepicker('setDate', null); } catch (e) {}
+					$id('scheduledReady').textContent = '';
+					nsShowGuard('That day is no longer available \u005cu2014 please re-select a new pickup day.');
+					$id('submitOrder').disabled = true;
+				} else {
+					reselectActive = false;
+					nsAckedSig = nsSig();
+					nsEvaluate();
+				}
+			});
+		}
+	});
+
+	// Clicking a column selects it; Scheduled opens the calendar.
+	document.querySelectorAll('.pickup-opt').forEach(function (el) {
+		async function choose() {
+			// Re-check closures on every pickup click; if the schedule changed,
+			// deselect and warn instead of selecting (forces a deliberate re-pick).
+			if (await nsGuardCurrent()) { return; }
+			selectTier(el.dataset.tier);
+			if (el.dataset.tier === 'scheduled') { $('#pickupDate').focus(); }
+		}
+		el.addEventListener('click', choose);
+		el.addEventListener('keydown', function (e) {
+			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); }
+		});
+	});
+
+	// Load the computed dates, then set the initial pickup state (see below).
+	loadCalendar().then(function () {
+		nsAckedSig = nsSig();
+		// Restore the prefilled tier when returning via Previous Page (unless the
+		// date is no longer available); otherwise start with nothing selected so the
+		// pickup choice is always deliberate.
+		if (PREFILL && PREFILL.pickupTier && !reselectActive) {
+			if (PREFILL.pickupTier === 'scheduled' && PREFILL.pickupDate) {
+				$id('pickupDate').value = PREFILL.pickupDate;
+				$('#pickupDate').datepicker('setDate', PREFILL.pickupDate);
+				$id('scheduledReady').textContent = 'Ready by 8:00 AM on ' + prettyDate(PREFILL.pickupDate);
+			}
+			selectTier(PREFILL.pickupTier);
+		} else {
+			selectTier('');
+		}
+		nsEvaluate();
+		nsStartTimer();
+	}).catch(function (err) { showMessage(alertBox(err.message)); });
+
+	// ---- CFOP auto-advance ----------------------------------------------
+	[['cfop1', 'cfop2'], ['cfop2', 'cfop3'], ['cfop3', 'cfop4']].forEach(function (pair) {
+		$id(pair[0]).addEventListener('input', function () {
+			if (this.value.length >= this.maxLength) $id(pair[1]).focus();
+		});
+	});
+
+	// ---- submit -----------------------------------------------------------
+	var submitting = false;
+	$id('submitOrder').addEventListener('click', async function () {
+		if (submitting) return;
+
+		var errors = [];
+		if (!fileUploaded) errors.push('Please select a file to upload.');
+		if (!$id('dimensionsConfirmed').checked) errors.push('Please confirm the poster dimensions are correct.');
+		if (!pickupTier) errors.push('Please select a pickup option.');
+		if (pickupTier === 'scheduled' && !$id('pickupDate').value) errors.push('Please pick a day for your scheduled pickup.');
+		if (!$id('name').value.trim()) errors.push('Please enter your full name.');
+		if (!$id('email').value.trim()) errors.push('Please enter your email address.');
+		if (!$id('cfop1').value.trim() || !$id('cfop2').value.trim() || !$id('cfop3').value.trim() || !$id('cfop4').value.trim()) {
+			errors.push('Please enter a complete CFOP number.');
+		}
+		var paper = document.querySelector("input[name='paperTypesId']:checked");
+		if (!paper) errors.push('Please select a paper type.');
+
+		if (errors.length) {
+			showMessage(alertBox(errors.join('<br>')));
+			return;
+		}
+
+		// Final live no-service check: a closure may have been added moments ago.
+		// If the schedule changed, deselect and make them choose again.
+		if (await nsGuardCurrent()) { return; }
+		if (nsEvaluate()) { return; }   // scheduled day now closed; red card shown, Next disabled
+
+		submitting = true;
+		$id('submitOrder').disabled = true;
+		$id('submitOrder').textContent = 'Processing...';
+
+		var fd = new FormData();
+		fd.append('dimensionsConfirmed', '1');
+		fd.append('paperTypesId', paper.value);
+		var finishSel = document.querySelector("input[name='finishOptionsId']:checked");
+		if (finishSel) { fd.append('finishOptionsId', finishSel.value); }
+		fd.append('posterTube', $id('posterTube').checked ? '1' : '0');
+		fd.append('pickupTier', pickupTier);
+		fd.append('pickupDate', $id('pickupDate').value);   // used only when tier is scheduled
+		fd.append('name', $id('name').value);
+		fd.append('email', $id('email').value);
+		fd.append('additional_emails', $id('additional_emails').value);
+		fd.append('cfop1', $id('cfop1').value);
+		fd.append('cfop2', $id('cfop2').value);
+		fd.append('cfop3', $id('cfop3').value);
+		fd.append('cfop4', $id('cfop4').value);
+		fd.append('activityCode', $id('activityCode').value);
+		fd.append('comments', $id('comments').value);
+		fd.append('pi', $id('pi').value);
+		fd.append('event', $id('event').value);
+
+		try {
+			var r = await api('submit', fd);
+			if (r.success) {
+				window.location.href = r.redirect;
+				return;
+			}
+			showMessage(r.message);
+		} catch (err) {
+			showMessage(alertBox(err.message));
+		}
+		submitting = false;
+		$id('submitOrder').disabled = false;
+		$id('submitOrder').textContent = 'Next';
+	});
+
+	// ---- prefill: returning from review.php via "Previous Page" ----------
+	(async function bootstrap() {
+		if (!PREFILL) return;
+		fileUploaded = true;
+		setUploadedFileUI(PREFILL.fileName);
+		$id('dimensionsRow').style.display = 'table-row';
+		$id('width').value = PREFILL.width;
+		$id('length').value = PREFILL.length;
+		$id('dimensionsConfirmed').checked = true; // was confirmed before review
+		$id('dimensionStatus').textContent = DIMENSIONS_DETECTED_TEXT;
+
+		if (!(await loadOptions())) return;
+
+		var paper = document.querySelector("input[name='paperTypesId'][value='" + PREFILL.paperTypesId + "']");
+		if (paper) { paper.checked = true; }
+		renderFinishOptionsForSelectedPaper();
+		if (PREFILL.finishOptionsId) {
+			var pf = document.querySelector("input[name='finishOptionsId'][value='" + PREFILL.finishOptionsId + "']");
+			if (pf) { pf.checked = true; finishLastChecked = pf; }
+		}
+
+		$id('posterTube').checked = PREFILL.posterTube == 1;
+		['name', 'email', 'additional_emails', 'activityCode', 'comments', 'pi', 'event'].forEach(function (k) {
+			$id(k).value = PREFILL[k] != null ? PREFILL[k] : '';
+		});
+		['cfop1', 'cfop2', 'cfop3', 'cfop4'].forEach(function (id, i) {
+			$id(id).value = (PREFILL.cfop && PREFILL.cfop[i] != null) ? PREFILL.cfop[i] : '';
+		});
+		updateCommentsCount();
+		// Pickup tier/date is restored in the calendar loader once dates load.
+	})();
 })();
 </script>
-<br>
-<?php if (isset($message)) { echo $message; } ?>
-<?php require_once '../includes/footer.inc.php'; ?>
