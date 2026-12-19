@@ -45,7 +45,7 @@ require_once 'includes/header.inc.php';
 	<?php if ($isRush) { ?>
 	This is a <strong>rush order</strong> and will be completed within <strong>1 business day</strong>.
 	<?php } else { ?>
-	Your order will be completed within <strong><?php echo $e(settings::get_order_timeframe()); ?> business hours</strong>.
+	Your order will be completed within <strong>3 business days</strong>.
 	<?php } ?>
 	<?php if ($readyBy !== '') { ?>
 	Your poster will be ready by <strong><?php echo $e($readyBy); ?></strong>.

@@ -481,8 +481,6 @@ class order {
 			'rush_order'=>$this->get_rush_order_name(),
 			'comments'=>$this->get_comments(),
 			'total_cost'=>$this->get_total_cost(),
-                        'regular_order' => settings::get_order_timeframe(),
-                        'rush_order' => settings::get_rush_order_timeframe(),
 			'admin_email' => settings::get_admin_email(),
 			'order_url' => $order_url,
 			'status_url' => $status_url,
