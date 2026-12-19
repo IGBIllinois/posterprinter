@@ -81,12 +81,18 @@ $start_url = 'order.php?session=' . urlencode($session->get_session_id());
 <div class='row'>
 	<div class='col-md-6 col-lg-6 col-xl-6'>
 		<h2>Contact Us</h2>
+<?php $adminEmail = settings::get_admin_email(); if ($adminEmail) { ?>
 		<p>If you have any questions about our poster printing service, please email us at
-		<a href='mailto:<?php echo settings::get_admin_email(); ?>'><?php echo settings::get_admin_email(); ?></a></p>
+		<a href='mailto:<?php echo htmlspecialchars($adminEmail, ENT_QUOTES); ?>'><?php echo htmlspecialchars($adminEmail, ENT_QUOTES); ?></a></p>
+<?php } else { ?>
+		<p>If you have any questions about our poster printing service, please contact the IGB.</p>
+<?php } ?>
 	</div>
 	<div class='col-md-6 col-lg-6 col-xl-6'>
+<?php $faqUrl = settings::get_faq_url(); if ($faqUrl) { ?>
 		<h2>Frequently Asked Questions</h2>
-		<p>Check out the <a target='_blank' href='<?php echo settings::get_faq_url(); ?>'>Frequently Asked Questions</a> for answers to common questions</p>
+		<p>Check out the <a target='_blank' href='<?php echo htmlspecialchars($faqUrl, ENT_QUOTES); ?>'>Frequently Asked Questions</a> for answers to common questions</p>
+<?php } ?>
 	</div>
 </div>
 

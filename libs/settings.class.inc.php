@@ -290,7 +290,7 @@ class settings {
 
 	public static function get_faq_url() {
 		if (defined("FAQ_URL") && (FAQ_URL != "") && 
-			filter_var(PASSWORD_RESET_URL,FILTER_VALIDATE_URL)) {
+			filter_var(FAQ_URL,FILTER_VALIDATE_URL)) {
 
 			return FAQ_URL;
 		}
