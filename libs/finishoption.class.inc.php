@@ -25,12 +25,22 @@ class finishoption {
         }
         public function __destruct() { }
 
+	private function name_in_use($name, $excludeId = 0) {
+		$sql = "SELECT COUNT(1) AS c FROM finishOptions WHERE finishOptions_name=:name AND finishOptions_available=1 AND finishOptions_id<>:ex";
+		$result = $this->db->query($sql, array(':name'=>$name, ':ex'=>(int) $excludeId));
+		return isset($result[0]['c']) && ((int) $result[0]['c']) > 0;
+	}
+
 	public function create($name,$cost,$max_width,$max_length,$default = 0) {
 
 		$errors = 0;
                 $message = "";
                 if ($name == "") {
-                        $message .= functions::alert("Pleae enter finish option name",0);
+                        $message .= functions::alert("Please enter a finish option name",0);
+                        $errors++;
+                }
+                elseif ($this->name_in_use($name)) {
+                        $message .= functions::alert("A finish option named \"" . htmlspecialchars($name, ENT_QUOTES) . "\" already exists.",0);
                         $errors++;
                 }
                 if (!verify::verify_cost($cost)) {
@@ -136,23 +146,51 @@ class finishoption {
 		$cost = trim(rtrim($cost));
 		$maxWidth = trim(rtrim($maxWidth));
 		$maxLength = trim(rtrim($maxLength));
-		if (($this->get_name() == $name) && ($this->get_cost() == $cost) 
+		if (($this->get_name() == $name) && ($this->get_cost() == $cost)
 				&& ($this->get_max_width() == $maxWidth) && ($this->get_max_length() == $maxLength)) {
 			$message = functions::alert("No fields were updated");
 			return array('RESULT'=>false,'MESSAGE'=>$message);
-
 		}
-		else {
-	                $result = $this->create($name,$cost,$maxWidth,$maxLength,$this->get_default());
-        	        $this->delete();
-                	$message = "<br>Finish Option successfully updated.";
-	                if ($result['RESULT']) {
-				$this->delete();
-                	        return array('RESULT'=>true,
-                                        'MESSAGE'=>$message);
-	                }
-        	        else { return $result; }
+		// Update this same row in place; orders reference it by id and are
+		// unaffected. Only create() (Add) makes a new row.
+		$errors = 0;
+		$message = "";
+		if ($name == "") {
+			$message .= functions::alert("Please enter a finish option name",0);
+			$errors++;
 		}
+		elseif ($this->name_in_use($name, $this->get_id())) {
+			$message .= functions::alert("A finish option named \"" . htmlspecialchars($name, ENT_QUOTES) . "\" already exists.",0);
+			$errors++;
+		}
+		if (!verify::verify_cost($cost)) {
+			$message .= functions::alert("Please enter a valid cost",0);
+			$errors++;
+		}
+		if (($maxWidth == "") || ($maxWidth > settings::get_printer_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $maxWidth))) {
+			$message .= functions::alert("Please enter a valid Max Width. Maximum is " . settings::get_printer_max_width() . " inches",0);
+			$errors++;
+		}
+		if (($maxLength == "") || !(preg_match("/^[0-9]{1,3}$/", $maxLength))) {
+			$message .= functions::alert("Please enter a valid Max Length",0);
+			$errors++;
+		}
+		if ($errors > 0) {
+			return array('RESULT'=>false,'MESSAGE'=>$message);
+		}
+		$sql = "UPDATE finishOptions SET finishOptions_name=:name, finishOptions_cost=:cost, finishOptions_maxWidth=:maxwidth, finishOptions_maxLength=:maxlength WHERE finishOptions_id=:finishoption_id LIMIT 1";
+		$parameters = array(
+			':name'=>$name,
+			':cost'=>$cost,
+			':maxwidth'=>$maxWidth,
+			':maxlength'=>$maxLength,
+			':finishoption_id'=>$this->get_id()
+		);
+		$result = $this->db->non_select_query($sql,$parameters);
+		if ($result) {
+			return array('RESULT'=>true,'MESSAGE'=>"<br>Finish Option successfully updated.");
+		}
+		return array('RESULT'=>false,'MESSAGE'=>functions::alert("Update failed",0));
         }
 
 

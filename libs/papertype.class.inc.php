@@ -24,11 +24,21 @@ class papertype {
         }
         public function __destruct() { }
 
+	private function name_in_use($name, $excludeId = 0) {
+		$sql = "SELECT COUNT(1) AS c FROM paperTypes WHERE paperTypes_name=:name AND paperTypes_available=1 AND paperTypes_id<>:ex";
+		$result = $this->db->query($sql, array(':name'=>$name, ':ex'=>(int) $excludeId));
+		return isset($result[0]['c']) && ((int) $result[0]['c']) > 0;
+	}
+
 	public function create($name,$cost,$width,$default = 0) {
                 $error = false;
                 $message = "";
                 if ($name == "") {
-                        $message .= functions::alert("Please enter finish option name</b>",0);
+                        $message .= functions::alert("Please enter a paper type name",0);
+                        $error = true;
+                }
+                elseif ($this->name_in_use($name)) {
+                        $message .= functions::alert("A paper type named \"" . htmlspecialchars($name, ENT_QUOTES) . "\" already exists.",0);
                         $error = true;
                 }
                 if (!verify::verify_cost($cost)) {
@@ -130,20 +140,41 @@ class papertype {
 			$message = functions::alert("No fields were updated");
 			return array('RESULT'=>false,'MESSAGE'=>$message);
 		}
-		else {
-			$result = $this->create($name,$cost,$width,$this->get_default());
-        	        $this->delete();
-                	$message = "<br>Paper Type successfully updated.";
-	                if ($result['RESULT']) {
-        	                return array('RESULT'=>true,
-                                        'MESSAGE'=>$message);
-                	}
-                	else { 
-				return $result; 
-			}
+		// Update this same row in place. Orders reference it by id and keep their
+		// stored totals, so they are unaffected. Only create() (Add) makes new rows.
+		$error = false;
+		$message = "";
+		if ($name == "") {
+			$message .= functions::alert("Please enter a paper type name",0);
+			$error = true;
 		}
-
-
+		elseif ($this->name_in_use($name, $this->get_id())) {
+			$message .= functions::alert("A paper type named \"" . htmlspecialchars($name, ENT_QUOTES) . "\" already exists.",0);
+			$error = true;
+		}
+		if (!verify::verify_cost($cost)) {
+			$message .= functions::alert("Please enter a valid cost",0);
+			$error = true;
+		}
+		if (($width == "") || ($width > settings::get_printer_max_width()) || !(preg_match("/^[0-9]{1,2}$/", $width))) {
+			$message .= functions::alert("Please enter a valid width.  The maximum is " . settings::get_printer_max_width(),0);
+			$error = true;
+		}
+		if ($error) {
+			return array('RESULT'=>false,'MESSAGE'=>$message);
+		}
+		$sql = "UPDATE paperTypes SET paperTypes_name=:name, paperTypes_cost=:cost, paperTypes_width=:width WHERE paperTypes_id=:papertype_id LIMIT 1";
+		$parameters = array(
+			':name'=>$name,
+			':cost'=>$cost,
+			':width'=>$width,
+			':papertype_id'=>$this->get_id()
+		);
+		$result = $this->db->non_select_query($sql,$parameters);
+		if ($result) {
+			return array('RESULT'=>true,'MESSAGE'=>"<br>Paper Type successfully updated.");
+		}
+		return array('RESULT'=>false,'MESSAGE'=>functions::alert("Update failed",0));
 	}
 
 	public function set_default() {
