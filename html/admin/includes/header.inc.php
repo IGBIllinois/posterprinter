@@ -34,7 +34,7 @@
 
 <div class='container-fluid'>
 	<div class="row">
-	<div class="col-md-3 col-lg-2">
+	<div class="col-md-3 col-lg-2 admin-sidebar">
 		<?php
 		// Side menu as a stacked list of buttons; the current page is highlighted.
 		$admin_menu = [
